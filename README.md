@@ -52,6 +52,27 @@ start, so they matter more than anything else on the form.
 - **Usable capacity when new** is optional and adds the charge-based estimate.
   TeslaMate shows it as "Usable (new)". Leave it empty rather than guess: a
   wrong value produces a second estimate that is off by the same proportion.
+  With Fleet Telemetry the app can work it out itself (see below).
+
+**Suggestions.** The start form pre-fills both fields when it can, with a note
+saying where the value came from: the values entered in your last assessment
+of the same car, or, for capacity only, a typical value from
+`app/reference_values.json` when exactly one entry matches the car's model,
+year, plant and trim. Where one model name shipped with several packs nothing
+is suggested. Range is never taken from the table, because what the car
+displays at 100 % depends on market and wheel size. Check a suggestion before
+starting; it is not a measurement.
+
+**Capacity derived from range.** If capacity is left empty and Fleet Telemetry
+is on, the app derives it. The car converts energy into rated range with a
+fixed factor per variant, so the slope of the car's remaining energy
+(`EnergyRemaining`) against its rated range (`RatedRange`) over a charge or a
+drive gives that factor, and the reserve buffer drops out as the intercept.
+Usable capacity when new is that factor times the range when new. It needs at
+least five readings covering 60 miles (about 100 km) of rated range, so a
+charge of 20 points or more. The report shows it as "about N kWh (derived from
+range when new)". It is used for the charge-session estimate only: the BMS
+estimate would just repeat the range estimate if scored against it.
 
 The values cannot be changed while an assessment is running. A good sanity
 check for a nearly new car: the report's estimated range at 100 % should be
@@ -435,6 +456,7 @@ Notes:
     app/worker.py      background sampler and report assembly
     app/soh.py         state-of-health estimation (pure functions, tested)
     app/metrics.py     metric table, thresholds, energy and brick series
+    app/reference.py   suggested reference values; table in app/reference_values.json
     app/tesla.py       Fleet API client      app/mock.py   simulator
     app/db.py          SQLite schema, token encryption
     app/telemetry.py   Fleet Telemetry: subscriber, storage rules, car configuration

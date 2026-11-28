@@ -92,6 +92,60 @@ def _time_weighted(series: list[tuple[int, float]], end: int | None) -> float:
     return total / weight if weight else sum(v for _, v in series) / len(series)
 
 
+DERIVE_MIN_SPAN_MI = 60        # rated-range span the readings must cover (about 20 % of a pack)
+DERIVE_MIN_READINGS = 5
+DERIVE_MAX_GAP_S = 900         # longest gap between two range readings to interpolate across
+
+
+def _interpolate(series: list[tuple[int, float]], ts: int, max_gap: int) -> float | None:
+    """Value at ts, read off the straight line between the readings either side.
+
+    Pairing by last known value is fine for slow signals, but while charging
+    the range moves several miles between readings, and a stale range against
+    a fresh energy reading biases the slope.
+    """
+    i = bisect_right(series, (ts, float("inf")))
+    if i and series[i - 1][0] == ts:
+        return series[i - 1][1]
+    if i == 0 or i == len(series):
+        return None
+    (t0, v0), (t1, v1) = series[i - 1], series[i]
+    if t1 - t0 > max_gap:
+        return None
+    return v0 + (v1 - v0) * (ts - t0) / (t1 - t0)
+
+
+def derive_capacity(tele: dict, ref_range_km: float) -> dict | None:
+    """Usable capacity when new, worked out from the range when new and the car's own energy-to-range factor.
+
+    The car turns energy into rated range with a fixed factor per variant:
+        RatedRange = (EnergyRemaining - buffer) / factor
+    Over readings at different charge levels, the slope of EnergyRemaining
+    against RatedRange is that factor (kWh per mile) and the intercept is the
+    reserve buffer, so the buffer does not distort the result. Usable capacity
+    when new is then factor x range when new. Needs Fleet Telemetry and a
+    stretch of charging or driving; returns None otherwise.
+
+    RatedRange is taken to be in miles, like every other range in Tesla's API.
+    """
+    rated = _series(tele, "RatedRange")
+    pts = []
+    for ts, e in _series(tele, "EnergyRemaining"):
+        rng = _interpolate(rated, ts, DERIVE_MAX_GAP_S)
+        if rng is not None and rng > 0:
+            pts.append((rng, e))
+    if len(pts) < DERIVE_MIN_READINGS or max(r for r, _ in pts) - min(r for r, _ in pts) < DERIVE_MIN_SPAN_MI:
+        return None
+    n = len(pts)
+    mr, me = sum(r for r, _ in pts) / n, sum(e for _, e in pts) / n
+    slope = sum((r - mr) * (e - me) for r, e in pts) / sum((r - mr) ** 2 for r, _ in pts)
+    buffer = me - slope * mr
+    kwh = slope * ref_range_km / KM_PER_MI
+    if not 10 <= kwh <= 250 or not 0 <= buffer <= 10:      # implausible: units or data are not what we assume
+        return None
+    return {"kwh": round(kwh, 1), "kwh_per_mile": round(slope, 4), "buffer_kwh": round(buffer, 1), "readings": n}
+
+
 def _bms_confidence(bms_soh: float, readings: int, res: Result) -> str:
     """Confidence in a BMS-derived SoH: how well the polling estimate agrees, else how often the BMS reported."""
     if res.soh_pct is not None:
@@ -101,7 +155,16 @@ def _bms_confidence(bms_soh: float, readings: int, res: Result) -> str:
 
 
 def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
-          ref_capacity_kwh: float | None, window_end: int | None = None) -> tuple[list[Metric], dict]:
+          ref_capacity_kwh: float | None, window_end: int | None = None,
+          derived: dict | None = None) -> tuple[list[Metric], dict]:
+    """Metric table and summary.
+
+    `ref_capacity_kwh` is the capacity when new the user entered; `derived` is
+    the one derive_capacity() worked out, used only when nothing was entered.
+    The BMS method is never scored against a derived capacity: that capacity
+    comes from the same factor as the range, so the comparison would only
+    repeat the range method.
+    """
     G1, G2 = "Battery performance & condition", "Advanced battery intelligence"
     m: list[Metric] = []
     have_tele = bool(tele)
@@ -124,7 +187,8 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
         if res.soh_range_pct is not None:
             parts.append(f"Range method {res.soh_range_pct} % ({res.soh_range_low}–{res.soh_range_high}).")
         if res.soh_charge_pct is not None:
-            parts.append(f"Charge-session method {res.soh_charge_pct} %.")
+            basis = " against the derived capacity when new" if derived and not ref_capacity_kwh else ""
+            parts.append(f"Charge-session method {res.soh_charge_pct} %{basis}.")
         x.detail = " ".join(parts)
     m.append(x)
 
@@ -139,6 +203,8 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
         x.detail = "Needs a charging session of 20+ points in the window, or Fleet Telemetry."
     if ref_capacity_kwh and x.status == "info":
         x.detail += f" When new: {ref_capacity_kwh} kWh."
+    elif derived and x.status == "info":
+        x.detail += f" When new: about {derived['kwh']} kWh (derived)."
     m.append(x)
 
     x = Metric("range", "Estimated Range", G1)

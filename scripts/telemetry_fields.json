@@ -3,6 +3,7 @@
   "fields": {
     "NominalFullPackEnergyKwh": {"interval_seconds": 600},
     "EnergyRemaining": {"interval_seconds": 300},
+    "RatedRange": {"interval_seconds": 300},
     "Soc": {"interval_seconds": 300},
     "BrickSocMinPercent": {"interval_seconds": 300},
     "BrickVoltageMax": {"interval_seconds": 300},

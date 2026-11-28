@@ -51,12 +51,9 @@ def replay(path: str) -> dict:
     ref_range, ref_cap = start.get("ref_range_km"), start.get("ref_capacity_kwh")
     if not ref_range:
         raise ValueError(f"{path}: no 'start' event with ref_range_km")
-    res = soh.compute(samples, ref_range, ref_cap)
-    mets, summary = metrics.build(res, tele, alert_rows, ref_range, ref_cap,
-                                  window_end=int(hi) if hi != float("inf") else last_event)
-    return {"start": start, "estimate": res.to_dict(), "summary": summary,
-            "metrics": [m.to_dict() for m in mets], "energy": metrics.energy(tele),
-            "bricks": metrics.brick_series(tele), "recorded": recorded}
+    body = worker.compose(samples, tele, alert_rows, ref_range, ref_cap,
+                          window_end=int(hi) if hi != float("inf") else last_event)
+    return {"start": start, **body, "recorded": recorded}
 
 
 def _strip(x):

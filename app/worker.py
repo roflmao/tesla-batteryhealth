@@ -28,21 +28,31 @@ def report_id(a) -> str:
     return f"{h[:4]} {h[4:8]} {h[8:]}"
 
 
+def compose(samples: list[soh.Sample], tele: dict, alerts: list[dict], ref_range_km: float,
+            ref_capacity_kwh: float | None, window_end: int | None) -> dict:
+    """The computed part of a report, shared by live assessments and replay."""
+    derived = None if ref_capacity_kwh else metrics.derive_capacity(tele, ref_range_km)
+    res = soh.compute(samples, ref_range_km, ref_capacity_kwh or (derived and derived["kwh"]))
+    mets, summary = metrics.build(res, tele, alerts, ref_range_km, ref_capacity_kwh, window_end=window_end, derived=derived)
+    reference = {"range_km": ref_range_km, "capacity_kwh": ref_capacity_kwh or (derived and derived["kwh"]),
+                 "capacity_source": "entered" if ref_capacity_kwh else "derived" if derived else None,
+                 "derivation": derived}
+    return {"estimate": res.to_dict(), "summary": summary, "metrics": [x.to_dict() for x in mets],
+            "reference": reference, "energy": metrics.energy(tele), "bricks": metrics.brick_series(tele)}
+
+
 def build_report(a) -> dict:
     """Compute the full report for an assessment row. Safe to call while it is still running."""
     samples = load_samples(a["id"])
-    res = soh.compute(samples, a["ref_range_km"], a["ref_capacity_kwh"])
     tele = db.load_telemetry(a["vin"], a["started_at"], a["ends_at"])
     with db.conn() as c:
         alerts = clean_alerts(dict(r) for r in c.execute("SELECT * FROM alerts WHERE assessment_id=?", (a["id"],)))
         cfg_row = c.execute("SELECT car_type, car_version, trim, wheel_type FROM samples WHERE assessment_id=? "
                             "AND car_type IS NOT NULL ORDER BY ts DESC LIMIT 1", (a["id"],)).fetchone()
-    mets, summary = metrics.build(res, tele, alerts, a["ref_range_km"], a["ref_capacity_kwh"],
-                                  window_end=min(a["ends_at"], int(time.time())))
+    body = compose(samples, tele, alerts, a["ref_range_km"], a["ref_capacity_kwh"],
+                   window_end=min(a["ends_at"], int(time.time())))
     vehicle = vindec.decode(a["vin"]) | ({k: cfg_row[k] for k in cfg_row.keys()} if cfg_row else {})
-    return {"report_id": report_id(a), "vehicle": vehicle,
-            "estimate": res.to_dict(), "summary": summary, "metrics": [x.to_dict() for x in mets],
-            "energy": metrics.energy(tele), "bricks": metrics.brick_series(tele),
+    return {"report_id": report_id(a), "vehicle": vehicle, **body,
             "alerts": [{"name": x["name"], "time": x["ts"], "audience": x["audience"], "text": x["user_text"],
                         "bms": str(x["name"]).upper().startswith("BMS")} for x in alerts],
             "samples": [{"ts": s.ts, "state": s.state, "battery_level": s.battery_level,

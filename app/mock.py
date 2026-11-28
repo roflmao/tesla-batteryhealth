@@ -70,8 +70,10 @@ class MockClient:
         """What Fleet Telemetry would stream; only exists in mock mode."""
         t = max(self.step - 1, 0)
         charging = 4 <= t < 4 + 14
+        soc = min(41.6 + max(0, t - 4) * 0.25 * 11.0 / TRUE_CAPACITY_KWH * 100 + max(0, 2 - t) * 3.0, 90.0)
         return {
-            "NominalFullPackEnergyKwh": 68.4 + (t % 3) * 0.05, "EnergyRemaining": 28.5 + t,
+            "NominalFullPackEnergyKwh": 68.4 + (t % 3) * 0.05,
+            "EnergyRemaining": round(3.0 + TRUE_CAPACITY_KWH * soc / 100, 2), "RatedRange": round(TRUE_FULL_RANGE_MI * soc / 100, 1),
             "BrickVoltageMax": 3.912 + t * 0.01, "BrickVoltageMin": 3.900 + t * 0.01,
             "NumBrickVoltageMin": 37 if t % 4 else 12, "NumBrickVoltageMax": 5,
             "BrickSocMinPercent": 40.9 + t * 4, "Soc": 41.6 + t * 4,

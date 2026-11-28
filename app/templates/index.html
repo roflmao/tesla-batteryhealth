@@ -16,14 +16,36 @@
   {% if vehicles %}
   <form method="post" action="/assessments">
     <div class="grid">
-      <div><label>Vehicle</label><select name="vin">{% for v in vehicles %}<option value="{{ v.vin }}">{{ v.display_name or v.vin }} · {{ v.vin }} ({{ v.state }})</option>{% endfor %}</select></div>
+      <div><label>Vehicle</label><select name="vin" id="vin">{% for v in vehicles %}<option value="{{ v.vin }}">{{ v.display_name or v.vin }} · {{ v.vin }} ({{ v.state }})</option>{% endfor %}</select></div>
       <div><label>Label (optional)</label><input name="name" placeholder="Plate or customer ref"></div>
-      <div><label>Rated range when new, km</label><input name="ref_range_km" type="number" step="1" min="100" max="1000" required></div>
-      <div><label>Usable capacity when new, kWh (optional)</label><input name="ref_capacity_kwh" inputmode="decimal"></div>
+      <div><label>Rated range when new, km</label><input name="ref_range_km" id="ref_range_km" type="number" step="1" min="100" max="1000" required>
+        <div class="small mut" id="ref_range_km_why"></div></div>
+      <div><label>Usable capacity when new, kWh (optional)</label><input name="ref_capacity_kwh" id="ref_capacity_kwh" inputmode="decimal">
+        <div class="small mut" id="ref_capacity_kwh_why"></div></div>
       {% if cfg.allow_wake %}<div><label><input type="checkbox" name="wake" value="1" style="width:auto"> Wake the car once at start</label></div>{% endif %}
       <div><button>Start</button></div>
     </div>
   </form>
+  <script type="application/json" id="suggestions">{{ suggestions|tojson }}</script>
+  <script>
+  (function () {
+    var all = JSON.parse(document.getElementById("suggestions").textContent), sel = document.getElementById("vin");
+    function fill() {
+      var s = all[sel.value] || {};
+      ["ref_range_km", "ref_capacity_kwh"].forEach(function (k) {
+        var input = document.getElementById(k), why = document.getElementById(k + "_why");
+        if (input.dataset.touched) return;                       // never overwrite what the user typed
+        input.value = s[k] ? s[k].value : "";
+        why.textContent = s[k] ? "Suggested: " + s[k].why + "." : "";
+      });
+    }
+    ["ref_range_km", "ref_capacity_kwh"].forEach(function (k) {
+      document.getElementById(k).addEventListener("input", function () { this.dataset.touched = "1"; });
+    });
+    sel.addEventListener("change", fill);
+    fill();
+  })();
+  </script>
   <p class="small mut">Use the range the car displayed at 100 % when it was new, for this exact variant and wheel size. Best results: let the car charge at least 20 points, ideally to above 80 %, during the window.</p>
   <p class="small mut">Fleet Telemetry (cell voltages, temperatures, charging split, motor indicators): {% for v in vehicles %}<a href="/telemetry/{{ v.vin }}">set up for {{ v.display_name or v.vin }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
   {% else %}<p class="mut">No vehicles on this account.</p>{% endif %}

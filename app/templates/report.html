@@ -47,7 +47,8 @@
     {% if s.soh_pct is not none %}<div class="bar" style="margin:10px 0"><i style="width:{{ [s.soh_pct, 100]|min }}%;background:currentColor" class="{{ m.status }}"></i></div>{% endif %}
     <div class="small mut">Share of the original battery capacity that remains. {{ m.detail }}</div>
     <table style="margin-top:10px">
-      <tr><td>Original capacity</td><td style="font-weight:600">{{ a.ref_capacity_kwh ~ " kWh" if a.ref_capacity_kwh else "not entered" }}</td></tr>
+      {% set ref = rep.reference or {} %}
+      <tr><td>Original capacity</td><td style="font-weight:600">{% if ref.capacity_source == "derived" %}about {{ ref.capacity_kwh }} kWh <span class="small mut" style="font-weight:400">(derived from range when new)</span>{% elif a.ref_capacity_kwh %}{{ a.ref_capacity_kwh }} kWh{% else %}not entered{% endif %}</td></tr>
       {{ kv("Current capacity", mk.capacity) }}
       {{ kv("Fast charge percentage", mk.fast_charge) }}{{ kv("Average charge limit (window)", mk.charge_limit) }}{{ kv("Battery temperature (window)", mk.temperature) }}
     </table>

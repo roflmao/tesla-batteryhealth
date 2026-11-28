@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import db, runlog, telemetry, worker
+from . import db, reference, runlog, telemetry, worker
 from .config import DEV_SECRET_KEY, cfg
 from .mock import MockClient
 from urllib.parse import urlencode, urlsplit
@@ -81,7 +81,7 @@ def get_assessment(request: Request, aid: int):
 # ---- pages ---------------------------------------------------------------
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    acc, vehicles, error = account_id(request), [], None
+    acc, vehicles, error, suggestions = account_id(request), [], None, {}
     assessments = []
     if acc:
         try:
@@ -93,9 +93,10 @@ async def index(request: Request):
             error = f"Could not list vehicles: {e}"
         with db.conn() as c:
             assessments = c.execute("SELECT * FROM assessments WHERE account_id=? ORDER BY id DESC", (acc,)).fetchall()
+        suggestions = {v["vin"]: reference.suggest(acc, v["vin"]) for v in vehicles if v.get("vin")}
     return templates.TemplateResponse(request, "index.html", {
         "connected": bool(acc), "vehicles": vehicles, "assessments": assessments, "error": error,
-        "cfg": cfg, "now": int(time.time())})
+        "cfg": cfg, "now": int(time.time()), "suggestions": suggestions})
 
 
 @app.get("/auth/login")
