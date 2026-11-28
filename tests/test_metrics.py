@@ -115,3 +115,13 @@ def test_confidence_follows_the_bms_figure_when_it_is_shown():
     assert _summary(tele, Result())["confidence"] == "medium"                   # BMS only, five readings
     assert _summary({"NominalFullPackEnergyKwh": [(0, 60.0)]}, Result())["confidence"] == "low"
     assert _summary({}, agreeing)["confidence"] == "high"                       # no BMS: polling confidence
+
+
+def test_method_names_the_estimate_actually_used():
+    from app.soh import Result
+    charge_only = Result(soh_pct=88.0, soh_charge_pct=88.0, confidence="low")
+    s = metrics.build(charge_only, {}, [], 500, 75.0)[1]
+    assert s["soh_method"].startswith("energy added over a charging session")
+    both = Result(soh_pct=90.0, soh_range_pct=90.0, soh_charge_pct=88.0, confidence="high")
+    assert metrics.build(both, {}, [], 500, 75.0)[1]["soh_method"].startswith("rated range")
+    assert metrics.build(Result(), {}, [], 500, 75.0)[1]["soh_method"] is None

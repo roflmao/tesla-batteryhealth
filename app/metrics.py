@@ -109,7 +109,10 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     # ---- From polling alone --------------------------------------------
     nominal = _nums(tele, "NominalFullPackEnergyKwh")
     nominal_kwh = round(median(nominal), 1) if nominal else None
-    soh, method, confidence = res.soh_pct, "rated range at 100 % vs. range when new", res.confidence
+    # soh.compute prefers the range method and falls back to the charge session; name whichever it used.
+    method = ("rated range at 100 % vs. range when new" if res.soh_range_pct is not None
+              else "energy added over a charging session vs. capacity when new")
+    soh, confidence = res.soh_pct, res.confidence
     if nominal_kwh and ref_capacity_kwh:
         soh, method = round(nominal_kwh / ref_capacity_kwh * 100, 1), "BMS nominal full pack energy vs. capacity when new"
         confidence = _bms_confidence(soh, len(nominal), res)
