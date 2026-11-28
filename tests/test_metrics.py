@@ -83,3 +83,19 @@ def test_unknown_interlock_state_is_not_a_fault():
     assert (m.value, m.status) == ("No fault indicated", "ok") and "Unknown" not in m.detail
     assert _motor({"Hvil": [(0, "HvilStatusOK")]}, []).status == "ok"
     assert _motor({"Hvil": [(0, "HvilStatusFault")]}, []).status == "alert"
+
+
+def test_tri_motor_stator_temperatures_are_named():
+    m = _motor({"DiStatorTempF": [(0, 41.0)], "DiStatorTempREL": [(0, 55.0)], "DiStatorTempRER": [(0, 57.0)]}, [])
+    assert "front 41 °C, rear left 55 °C, rear right 57 °C" in m.detail
+
+
+def test_telemetry_config_requests_every_motor_the_report_reads():
+    import json, re
+    fields = json.load(open(telemetry_fields_path()))["fields"]
+    assert {f"DiStatorTemp{k}" for k in metrics.MOTORS} <= set(fields)
+
+
+def telemetry_fields_path():
+    import os
+    return os.path.join(os.path.dirname(os.path.dirname(__file__)), "scripts", "telemetry_fields.json")

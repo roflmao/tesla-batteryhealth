@@ -131,6 +131,22 @@ production date, energy use split by feature (sentry, preconditioning, app,
 summon, cabin overheat protection), range for other wheel sizes, and which
 battery module a fault code refers to.
 
+## Supported cars
+
+Model S, 3, X and Y, and Cybertruck: the report reads the same Fleet API data
+for all of them, and the model, year and plant come from the VIN.
+
+- **Without Fleet Telemetry** any car on the account works.
+- **Fleet Telemetry** needs software 2024.26 or later. Model S and X built
+  before 2018 cannot stream at all. Older Model S and X with an Intel computer
+  need software 2025.20 or later, and the owner turns on third-party data
+  streaming under Controls, Safety, on the car's screen instead of pairing a
+  virtual key. The setup page checks both and says what is missing.
+- Tri-motor (Plaid) Model S and X report the two rear motors separately; Motor
+  Integrity lists front, rear left and rear right.
+
+Only a Model Y has been run against the real API so far.
+
 ## Try it without a Tesla account
 
 With Docker:
@@ -143,6 +159,9 @@ Or directly (Python 3.10+):
 
     pip install -r requirements.txt
     BH_MOCK=1 BH_POLL_SECONDS=1 BH_IDLE_POLL_SECONDS=1 BH_WINDOW_SECONDS=40 uvicorn app.main:app
+
+Set `BH_MOCK_VIN` (for example `5YJSA7E5XRF000001`) to have the simulated car
+identify as another model.
 
 Open http://localhost:8000, sign in, and start an assessment with range when
 new 507 and capacity 75. The simulated car drives, naps, then charges to 90 %;

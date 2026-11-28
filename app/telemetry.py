@@ -74,6 +74,33 @@ def store(records: list) -> dict:
     return {"stored": stored, "skipped": skipped, "reports_rebuilt": len(late)}
 
 
+SKIP_REASONS = {
+    "missing_key": "the virtual key is not paired with the car",
+    "unsupported_hardware": "this car cannot stream (Model S and X built before 2018)",
+    "unsupported_firmware": "the car's software is too old for streaming",
+    "max_configs": "the car already streams to its maximum number of applications",
+}
+
+
+def min_firmware(info: dict) -> tuple[int, int]:
+    """Software Tesla requires for streaming configured through the command proxy.
+
+    Model S/X with an Intel computer need 2025.20; Tesla marks those cars by
+    reporting the Safety screen streaming toggle for them.
+    """
+    return (2025, 20) if "safety_screen_streaming_toggle_enabled" in info else (2024, 26)
+
+
+def firmware_too_old(info: dict) -> bool | None:
+    """True or False when the car's software version is known, None when it is not."""
+    parts = str(info.get("firmware_version") or "").split(" ")[0].split(".")
+    try:
+        version = (int(parts[0]), int(parts[1]))
+    except (IndexError, ValueError):
+        return None
+    return version < min_firmware(info)
+
+
 def ready() -> bool:
     """Whether this deployment can send a telemetry configuration to a car."""
     return bool(cfg.telemetry_hostname and cfg.command_proxy_url)

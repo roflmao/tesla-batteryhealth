@@ -1,12 +1,14 @@
 """Simulated Tesla backend for BH_MOCK=1. Each vehicle_data call advances the car 15 minutes."""
 import base64
 import json
+import os
 
 from .tesla import VehicleUnavailable
 
 TRUE_CAPACITY_KWH = 68.4   # what the simulated pack really holds
 TRUE_FULL_RANGE_MI = 289.0
-VIN = "5YJ3MOCK0NF000001"
+VIN = os.environ.get("BH_MOCK_VIN", "5YJ3MOCK0NF000001")
+CAR_TYPES = {"S": "models", "X": "modelx", "3": "model3", "Y": "modely"}
 
 
 class MockClient:
@@ -55,7 +57,8 @@ class MockClient:
                 "charging_state": state, "charger_power": 11 if state == "Charging" else 0,
             },
             "vehicle_state": {"odometer": 61234.5, "car_version": "2026.38.4 mock"},
-            "vehicle_config": {"car_type": "model3", "trim_badging": "74d", "wheel_type": "Stiletto19"},
+            "vehicle_config": {"car_type": CAR_TYPES.get(VIN[3:4], "model3"), "trim_badging": "100d" if VIN[3:4] in "SX" else "74d",
+                               "wheel_type": "Stiletto19"},
             "climate_state": {"outside_temp": 6.5},
         }
 

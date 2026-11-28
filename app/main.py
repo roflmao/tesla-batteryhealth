@@ -246,7 +246,8 @@ async def telemetry_page(request: Request, vin: str, msg: str = ""):
         toggle = info.get("safety_screen_streaming_toggle_enabled")
         status = {"key_paired": vin in (fs.get("key_paired_vins") or []) or toggle is True,
                   "via_toggle": toggle is True, "toggle_off": toggle is False,
-                  "info": info,
+                  "info": info, "firmware_too_old": telemetry.firmware_too_old(info),
+                  "min_firmware": "%d.%d" % telemetry.min_firmware(info),
                   "configured": bool(tc.get("config")), "synced": bool(tc.get("synced")),
                   "limit_reached": bool(tc.get("limit_reached")),
                   "hostname": (tc.get("config") or {}).get("hostname"),
@@ -276,8 +277,10 @@ async def telemetry_enable(request: Request, vin: str):
         res = await client.telemetry_enable(acc, vin, telemetry.build_config())
     except TeslaError as e:
         raise HTTPException(502, f"Tesla refused the configuration: {e}")
-    skipped = [reason for reason, vins in (res.get("skipped_vehicles") or {}).items() if vin in (vins or [])]
-    msg = f"Not applied: {', '.join(skipped)}" if skipped else "Configuration sent. The car adopts it the next time it is online."
+    skipped = [telemetry.SKIP_REASONS.get(reason, reason)
+               for reason, vins in (res.get("skipped_vehicles") or {}).items() if vin in (vins or [])]
+    msg = (f"Tesla did not apply the configuration: {'; '.join(skipped)}." if skipped
+           else "Configuration sent. The car adopts it the next time it is online.")
     return RedirectResponse(f"/telemetry/{vin}?" + urlencode({"msg": msg}), 303)
 
 

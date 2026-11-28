@@ -7,6 +7,7 @@
 <div class="card">
   <h2>Fleet Telemetry</h2>
   <div class="small mut" style="margin-bottom:10px">VIN: <span class="mono">{{ vin }}</span>{% if status.info and status.info.firmware_version %} · software {{ status.info.firmware_version }}{% endif %}</div>
+  {% if status.firmware_too_old %}<div class="banner">This car runs software {{ status.info.firmware_version }}; Tesla requires {{ status.min_firmware }} or later for streaming. Update the car first.</div>{% endif %}
   <table>
     {% call step(ready, "Server configured") %}{% if ready %}Cars stream to <span class="mono">{{ cfg.telemetry_hostname }}:{{ cfg.telemetry_port }}</span>.{% else %}Set <span class="mono">BH_TELEMETRY_HOSTNAME</span> and <span class="mono">BH_COMMAND_PROXY_URL</span>; see "Fleet Telemetry" in the README.{% endif %}{% endcall %}
     {% call step(status.key_paired, "Car allows streaming") %}{% if status.via_toggle %}Streaming is turned on in the car's Safety settings.{% elif status.key_paired %}This application's virtual key is paired.{% elif status.toggle_off %}On this car, turn on third-party data streaming under Controls, Safety, on the car's screen.{% else %}Open <a href="{{ pair_url }}">{{ pair_url }}</a> on a phone with the Tesla app, signed in as the car's owner, and approve the key.{% endif %}{% endcall %}

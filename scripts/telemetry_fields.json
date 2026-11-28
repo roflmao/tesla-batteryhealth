@@ -26,6 +26,10 @@
     "DiStatorTempR": {"interval_seconds": 300},
     "DiInverterTF": {"interval_seconds": 300},
     "DiInverterTR": {"interval_seconds": 300},
+    "DiStatorTempREL": {"interval_seconds": 300},
+    "DiStatorTempRER": {"interval_seconds": 300},
+    "DiInverterTREL": {"interval_seconds": 300},
+    "DiInverterTRER": {"interval_seconds": 300},
     "Hvil": {"interval_seconds": 600},
     "VehicleSpeed": {"interval_seconds": 300}
   },

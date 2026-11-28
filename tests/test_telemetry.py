@@ -120,3 +120,36 @@ def test_car_without_key_is_told_to_pair_it(client):
         assert "tesla.com/_ak/" in client.get(f"/telemetry/{VIN}").text
     finally:
         main.client.fleet_status_override = None
+
+
+@pytest.mark.parametrize("info, too_old", [
+    ({"firmware_version": "2024.14.3 abc"}, True),
+    ({"firmware_version": "2024.26.1"}, False),
+    ({"firmware_version": "2025.14.9", "safety_screen_streaming_toggle_enabled": True}, True),   # Intel Model S/X
+    ({"firmware_version": "2025.20.2", "safety_screen_streaming_toggle_enabled": False}, False),
+    ({}, None),
+])
+def test_firmware_requirement(info, too_old):
+    assert telemetry.firmware_too_old(info) is too_old
+
+
+def test_old_software_is_flagged_on_the_setup_page(client):
+    from app import main
+    main.client.fleet_status_override = {"key_paired_vins": [VIN], "vehicle_info": {VIN: {
+        "firmware_version": "2025.14.9", "safety_screen_streaming_toggle_enabled": True}}}
+    try:
+        page = client.get(f"/telemetry/{VIN}").text
+    finally:
+        main.client.fleet_status_override = None
+    assert "requires 2025.20 or later" in page
+
+
+def test_skipped_car_gets_a_readable_reason(client, monkeypatch):
+    from app import main
+
+    async def refuse(account_id, vin, config):
+        return {"updated_vehicles": 0, "skipped_vehicles": {"unsupported_hardware": [vin]}}
+
+    monkeypatch.setattr(main.client, "telemetry_enable", refuse)
+    r = client.post(f"/telemetry/{VIN}/enable", follow_redirects=True)
+    assert "Model S and X built before 2018" in r.text

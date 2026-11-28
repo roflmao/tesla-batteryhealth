@@ -21,6 +21,7 @@ TEMP_MAX_WATCH = 50.0
 FAST_CHARGE_WATCH = 50.0                     # % of lifetime energy from DC
 CHARGE_LIMIT_WATCH = 90.0                    # average daily limit above this (NCA/NMC packs)
 ISOLATION_DROP_WATCH = 0.5                   # min below 50 % of median = unstable isolation
+MOTORS = {"F": "front", "R": "rear", "REL": "rear left", "RER": "rear right"}   # rear left/right: tri-motor Plaid
 WEAK_BRICK_SHARE = 0.8                       # same brick lowest in >80 % of readings
 
 
@@ -244,7 +245,7 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     if stator or hv or di_alerts:          # each indicator stands on its own; any one is enough to report
         x.value, x.status, parts = "No fault indicated", "ok", []
         if stator:
-            parts.append("Peak stator temperature " + ", ".join(f"{k} {max(v):.0f} °C" for k, v in stator.items()) + ".")
+            parts.append("Peak stator temperature: " + ", ".join(f"{MOTORS[k]} {max(v):.0f} °C" for k, v in stator.items()) + ".")
         if di_alerts:
             x.value, x.status = "Drive unit alerts present", "watch"
             parts.append(f"{len(di_alerts)} drive unit alert(s) in the car's recent alerts.")
