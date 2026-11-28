@@ -53,3 +53,25 @@ def test_short_charge_is_not_reported_as_no_charging():
     res = compute(s, ref_range_km=480)
     charging = {m.key: m for m in metrics.build(res, {}, [], 480, None)[0]}["charging"]
     assert res.capacity_kwh is None and charging.value == "Charging observed"
+
+
+def _by_key(tele, alerts=(), res=None, window_end=None):
+    from app.soh import Result
+    return {m.key: m for m in metrics.build(res or Result(), tele, list(alerts), 500, None, window_end=window_end)[0]}
+
+
+def test_charge_limit_is_weighted_by_how_long_it_was_set():
+    # 80 % for 23 hours, then 100 % for the last hour: about 81 %, not the 90 % a plain mean gives.
+    m = _by_key({"ChargeLimitSoc": [(0, 80.0), (23 * 3600, 100.0)]}, window_end=24 * 3600)["charge_limit"]
+    assert (m.value, m.status) == ("81 %", "ok")
+
+
+def test_charge_limit_single_reading_and_no_window_end():
+    assert _by_key({"ChargeLimitSoc": [(100, 95.0)]})["charge_limit"].value == "95 %"
+    assert _by_key({"ChargeLimitSoc": [(0, 80.0), (10, 90.0)]})["charge_limit"].value == "80 %"
+
+
+def test_bms_alert_is_shown_when_soh_cannot_be_estimated():
+    m = _by_key({}, alerts=[{"name": "BMS_a066", "ts": None}])["status"]
+    assert (m.value, m.status) == ("BMS alerts present", "watch")
+    assert _by_key({})["status"].status == "na"

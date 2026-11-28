@@ -37,7 +37,8 @@ def build_report(a) -> dict:
         alerts = clean_alerts(dict(r) for r in c.execute("SELECT * FROM alerts WHERE assessment_id=?", (a["id"],)))
         cfg_row = c.execute("SELECT car_type, car_version, trim, wheel_type FROM samples WHERE assessment_id=? "
                             "AND car_type IS NOT NULL ORDER BY ts DESC LIMIT 1", (a["id"],)).fetchone()
-    mets, summary = metrics.build(res, tele, alerts, a["ref_range_km"], a["ref_capacity_kwh"])
+    mets, summary = metrics.build(res, tele, alerts, a["ref_range_km"], a["ref_capacity_kwh"],
+                                  window_end=min(a["ends_at"], int(time.time())))
     vehicle = vindec.decode(a["vin"]) | ({k: cfg_row[k] for k in cfg_row.keys()} if cfg_row else {})
     return {"report_id": report_id(a), "vehicle": vehicle,
             "estimate": res.to_dict(), "summary": summary, "metrics": [x.to_dict() for x in mets],

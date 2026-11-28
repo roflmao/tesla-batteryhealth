@@ -44,6 +44,7 @@ def replay(path: str) -> dict:
         elif kind == "done":
             recorded = d
     lo, hi = start.get("started_at", 0), (recorded or {}).get("ends_at", float("inf"))
+    last_event = max((ev["t"] for ev in load(path)), default=None)
     tele = {k: sorted(x for x in v if lo <= x[0] <= hi) for k, v in tele.items()}
     tele = {k: v for k, v in tele.items() if v}
     alert_rows = worker.clean_alerts(alerts)
@@ -51,7 +52,8 @@ def replay(path: str) -> dict:
     if not ref_range:
         raise ValueError(f"{path}: no 'start' event with ref_range_km")
     res = soh.compute(samples, ref_range, ref_cap)
-    mets, summary = metrics.build(res, tele, alert_rows, ref_range, ref_cap)
+    mets, summary = metrics.build(res, tele, alert_rows, ref_range, ref_cap,
+                                  window_end=int(hi) if hi != float("inf") else last_event)
     return {"start": start, "estimate": res.to_dict(), "summary": summary,
             "metrics": [m.to_dict() for m in mets], "energy": metrics.energy(tele),
             "bricks": metrics.brick_series(tele), "recorded": recorded}

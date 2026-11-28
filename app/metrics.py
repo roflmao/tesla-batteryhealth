@@ -76,8 +76,23 @@ def _paired(tele: dict, a: str, b: str) -> list[tuple[float, float]]:
     return [(va, vb) for _, va, vb in _paired_ts(tele, a, b)]
 
 
+def _time_weighted(series: list[tuple[int, float]], end: int | None) -> float:
+    """Average of a value that holds from each reading until the next one.
+
+    Fleet Telemetry sends a field when it changes, not at a steady rate, so a
+    plain mean of the readings over-weights short-lived values. The last value
+    holds until `end` (the end of the window, or now while it is running).
+    """
+    end = max(end if end is not None else series[-1][0], series[-1][0])
+    total = weight = 0.0
+    for (t, v), nxt in zip(series, [t for t, _ in series[1:]] + [end]):
+        total += v * (nxt - t)
+        weight += nxt - t
+    return total / weight if weight else sum(v for _, v in series) / len(series)
+
+
 def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
-          ref_capacity_kwh: float | None) -> tuple[list[Metric], dict]:
+          ref_capacity_kwh: float | None, window_end: int | None = None) -> tuple[list[Metric], dict]:
     G1, G2 = "Battery performance & condition", "Advanced battery intelligence"
     m: list[Metric] = []
     have_tele = bool(tele)
@@ -131,6 +146,9 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
         x.detail = f"Confidence in the estimate: {res.confidence}."
         if bms_alerts:
             x.detail += f" {len(bms_alerts)} recent BMS alert(s)."
+    elif bms_alerts:                       # a known battery fault is worth showing even without an estimate
+        x.value, x.status = "BMS alerts present", "watch"
+        x.detail = f"{len(bms_alerts)} recent BMS alert(s); state of health could not be estimated yet."
     m.append(x)
 
     # ---- Needs Fleet Telemetry -----------------------------------------
@@ -143,11 +161,12 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     m.append(x)
 
     x = Metric("charge_limit", "Average Charge Limit", G2)
-    lim = _nums(tele, "ChargeLimitSoc")
+    lim = _series(tele, "ChargeLimitSoc")
     if lim:
-        avg = sum(lim) / len(lim)
+        avg = _time_weighted(lim, window_end)
         x.value, x.status = f"{avg:.0f} %", "watch" if avg > CHARGE_LIMIT_WATCH else "ok"
-        x.detail = "Average of the limit set during the observation window only; the car does not expose its history."
+        x.detail = ("Time-weighted average of the limit set during the observation window only; "
+                    "the car does not expose its history.")
     m.append(x)
 
     x = Metric("temperature", "Battery Temperature", G2)
