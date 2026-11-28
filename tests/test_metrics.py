@@ -75,3 +75,11 @@ def test_bms_alert_is_shown_when_soh_cannot_be_estimated():
     m = _by_key({}, alerts=[{"name": "BMS_a066", "ts": None}])["status"]
     assert (m.value, m.status) == ("BMS alerts present", "watch")
     assert _by_key({})["status"].status == "na"
+
+
+def test_unknown_interlock_state_is_not_a_fault():
+    assert _motor({"Hvil": [(0, "HvilStatusUnknown")]}, []).status == "na"
+    m = _motor({"Hvil": [(0, "HvilStatusUnknown")], "DiStatorTempR": [(0, 40.0)]}, [])
+    assert (m.value, m.status) == ("No fault indicated", "ok") and "Unknown" not in m.detail
+    assert _motor({"Hvil": [(0, "HvilStatusOK")]}, []).status == "ok"
+    assert _motor({"Hvil": [(0, "HvilStatusFault")]}, []).status == "alert"

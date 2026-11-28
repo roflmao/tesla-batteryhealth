@@ -240,8 +240,13 @@ async def telemetry_page(request: Request, vin: str, msg: str = ""):
     try:
         fs = await client.fleet_status(acc, vin)
         tc = await client.telemetry_config(acc, vin)
-        status = {"key_paired": vin in (fs.get("key_paired_vins") or []),
-                  "info": (fs.get("vehicle_info") or {}).get(vin) or {},
+        info = (fs.get("vehicle_info") or {}).get(vin) or {}
+        # Older Model S/X with an Intel computer stream once the owner turns on a toggle on the car's
+        # Safety screen instead of pairing a key; Tesla reports that toggle only for those cars.
+        toggle = info.get("safety_screen_streaming_toggle_enabled")
+        status = {"key_paired": vin in (fs.get("key_paired_vins") or []) or toggle is True,
+                  "via_toggle": toggle is True, "toggle_off": toggle is False,
+                  "info": info,
                   "configured": bool(tc.get("config")), "synced": bool(tc.get("synced")),
                   "limit_reached": bool(tc.get("limit_reached")),
                   "hostname": (tc.get("config") or {}).get("hostname"),

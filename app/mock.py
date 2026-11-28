@@ -12,6 +12,7 @@ VIN = "5YJ3MOCK0NF000001"
 class MockClient:
     def __init__(self) -> None:
         self.step = 0
+        self.fleet_status_override: dict | None = None     # lets tests pose as other kinds of car
         self.streaming: dict[str, dict] = {}       # vin -> telemetry config "on the car"
 
     def authorize_url(self, state: str) -> str:
@@ -83,6 +84,8 @@ class MockClient:
         }
 
     async def fleet_status(self, account_id: int, vin: str) -> dict:
+        if self.fleet_status_override is not None:
+            return self.fleet_status_override
         return {"key_paired_vins": [vin], "unpaired_vins": [],
                 "vehicle_info": {vin: {"firmware_version": "2026.38.4 mock", "fleet_telemetry_version": "1.1.0"}}}
 

@@ -238,7 +238,8 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     stator = {s: _nums(tele, f"DiStatorTemp{s}") for s in ("F", "R", "REL", "RER")}
     stator = {k: v for k, v in stator.items() if v}
     hv = _last(tele, "Hvil")
-    hv = hv if isinstance(hv, str) else None
+    # HvilStatusUnknown means the car could not tell; only OK and Fault say anything.
+    hv = hv if isinstance(hv, str) and hv.lower() in ("hvilstatusok", "hvilstatusfault") else None
     di_alerts = [a for a in alerts if str(a.get("name", "")).upper().startswith(("DI_", "DIF_", "DIR_"))]
     if stator or hv or di_alerts:          # each indicator stands on its own; any one is enough to report
         x.value, x.status, parts = "No fault indicated", "ok", []
@@ -249,7 +250,7 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
             parts.append(f"{len(di_alerts)} drive unit alert(s) in the car's recent alerts.")
         if hv:
             parts.append(f"High-voltage interlock: {hv}.")
-            if "ok" not in hv.lower():
+            if hv.lower() == "hvilstatusfault":
                 x.value, x.status = "Interlock fault", "alert"
         x.detail = " ".join(parts + ["Indicators only; the API has no direct motor health value."])
     m.append(x)

@@ -98,3 +98,25 @@ def test_setup_page_needs_a_signed_in_owner_of_the_car(client):
     with TestClient(app) as anonymous:
         assert anonymous.get(f"/telemetry/{VIN}").status_code == 401
         assert anonymous.post(f"/telemetry/{VIN}/enable").status_code == 401
+
+
+@pytest.mark.parametrize("toggle, expected", [(True, "turned on in the car's Safety settings"),
+                                              (False, "turn on third-party data streaming")])
+def test_intel_model_s_x_use_the_safety_screen_toggle(client, toggle, expected):
+    from app import main
+    main.client.fleet_status_override = {"key_paired_vins": [], "unpaired_vins": [VIN],
+                                         "vehicle_info": {VIN: {"safety_screen_streaming_toggle_enabled": toggle}}}
+    try:
+        page = client.get(f"/telemetry/{VIN}").text
+    finally:
+        main.client.fleet_status_override = None
+    assert expected in page and "tesla.com/_ak" not in page
+
+
+def test_car_without_key_is_told_to_pair_it(client):
+    from app import main
+    main.client.fleet_status_override = {"key_paired_vins": [], "unpaired_vins": [VIN], "vehicle_info": {VIN: {}}}
+    try:
+        assert "tesla.com/_ak/" in client.get(f"/telemetry/{VIN}").text
+    finally:
+        main.client.fleet_status_override = None
