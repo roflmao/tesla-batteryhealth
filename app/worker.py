@@ -147,17 +147,41 @@ async def poll_one(client, a) -> None:
                       (f"Tesla authorisation expired; owner must reconnect. ({e})"[:300], a["id"]))
 
 
-async def run(client) -> None:
-    tick = max(1, min(cfg.poll_seconds, cfg.idle_poll_seconds, 60))
-    while True:
+MAX_CONCURRENT_POLLS = 8
+
+
+async def _guarded(client, a, limit: asyncio.Semaphore) -> None:
+    async with limit:
         try:
-            with db.conn() as c:
-                running = c.execute("SELECT * FROM assessments WHERE status='running'").fetchall()
-            for a in running:
-                try:
-                    await poll_one(client, a)
-                except Exception:
-                    log.exception("poll failed for assessment %s", a["id"])
+            await poll_one(client, a)
         except Exception:
-            log.exception("worker loop error")
-        await asyncio.sleep(tick)
+            log.exception("poll failed for assessment %s", a["id"])
+
+
+async def run(client) -> None:
+    """Poll every running assessment, each in its own task.
+
+    A slow or unreachable car can take a minute per poll (two 30-second
+    requests), so polls run side by side, at most MAX_CONCURRENT_POLLS at a
+    time, and an assessment whose previous poll is still going is not polled
+    again until it finishes.
+    """
+    tick = max(1, min(cfg.poll_seconds, cfg.idle_poll_seconds, 60))
+    limit = asyncio.Semaphore(MAX_CONCURRENT_POLLS)
+    in_flight: dict[int, asyncio.Task] = {}
+    try:
+        while True:
+            try:
+                with db.conn() as c:
+                    running = c.execute("SELECT * FROM assessments WHERE status='running'").fetchall()
+                for a in running:
+                    if a["id"] not in in_flight:
+                        task = asyncio.create_task(_guarded(client, a, limit))
+                        in_flight[a["id"]] = task
+                        task.add_done_callback(lambda _t, aid=a["id"]: in_flight.pop(aid, None))
+            except Exception:
+                log.exception("worker loop error")
+            await asyncio.sleep(tick)
+    finally:
+        for task in list(in_flight.values()):
+            task.cancel()

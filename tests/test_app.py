@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 
 import httpx
 import pytest
@@ -116,3 +117,35 @@ def test_transient_tesla_failure_is_stored_so_polling_backs_off(client):
     assert Down.calls == 1
     with db.conn() as conn:
         assert [r["state"] for r in conn.execute("SELECT state FROM samples WHERE assessment_id=?", (a["id"],))] == ["offline"]
+
+
+def test_one_slow_car_does_not_hold_up_the_others(client, monkeypatch):
+    """Two cars, one whose polls hang: the other is still polled, and the hung one is not polled twice."""
+    with db.conn() as conn:
+        for vin in ("SLOW0000000000001", "FAST0000000000001"):
+            conn.execute("INSERT INTO assessments(account_id, vin, ref_range_km, started_at, ends_at) VALUES (1,?,500,0,?)",
+                         (vin, 10**10))
+    calls = {"SLOW0000000000001": 0, "FAST0000000000001": 0}
+    hang = asyncio.Event()
+
+    async def fake_poll(client, a):
+        calls[a["vin"]] += 1
+        if a["vin"].startswith("SLOW"):
+            await hang.wait()
+
+    monkeypatch.setattr(worker, "poll_one", fake_poll)
+    saved = worker.cfg.poll_seconds
+    object.__setattr__(worker.cfg, "poll_seconds", 1)             # cfg is frozen; a one-second tick
+
+    async def scenario():
+        loop = asyncio.create_task(worker.run(None))
+        await asyncio.sleep(2.5)                      # three ticks
+        loop.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await loop
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        object.__setattr__(worker.cfg, "poll_seconds", saved)
+    assert calls["SLOW0000000000001"] == 1 and calls["FAST0000000000001"] >= 2
