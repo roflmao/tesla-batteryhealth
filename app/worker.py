@@ -102,7 +102,7 @@ def finalize(a) -> None:
     rep = build_report(a)
     with db.conn() as c:
         c.execute("UPDATE assessments SET status='done', result_json=? WHERE id=?", (json.dumps(rep), a["id"]))
-    runlog.record(a, "done", {"ends_at": a["ends_at"], **rep["summary"], "confidence": rep["estimate"]["confidence"]})
+    runlog.record(a, "done", {"ends_at": a["ends_at"], **rep["summary"]})
 
 
 async def poll_one(client, a) -> None:

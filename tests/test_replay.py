@@ -50,3 +50,12 @@ def test_scrub_removes_identifiers(tmp_path):
     assert "123456" not in text and "My car" not in text and "user_id" not in text
     assert "5YJ3E7EB1NF000000" in text
     assert replay.replay(str(dst))["estimate"]["samples_online"] == 1
+
+
+def test_replay_ignores_repeated_telemetry(tmp_path):
+    log = tmp_path / "run.jsonl"
+    events = [{"t": 0, "kind": "start", "data": {"vin": "V", "ref_range_km": 500, "ref_capacity_kwh": 75, "started_at": 0, "ends_at": 100}}]
+    events += [{"t": 1, "kind": "telemetry", "data": {"ts": 1, "data": {"NominalFullPackEnergyKwh": 60.0}}}] * 3
+    events += [{"t": 2, "kind": "telemetry", "data": {"ts": 2, "data": {"NominalFullPackEnergyKwh": 70.0}}}]
+    log.write_text("\n".join(json.dumps(e) for e in events))
+    assert replay.replay(str(log))["summary"]["soh_pct"] == 86.7          # median of 60 and 70, not of 60, 60, 60, 70

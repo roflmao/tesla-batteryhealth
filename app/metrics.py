@@ -92,6 +92,14 @@ def _time_weighted(series: list[tuple[int, float]], end: int | None) -> float:
     return total / weight if weight else sum(v for _, v in series) / len(series)
 
 
+def _bms_confidence(bms_soh: float, readings: int, res: Result) -> str:
+    """Confidence in a BMS-derived SoH: how well the polling estimate agrees, else how often the BMS reported."""
+    if res.soh_pct is not None:
+        gap = abs(bms_soh - res.soh_pct)
+        return "high" if gap <= 4 else "medium" if gap <= 8 else "low"
+    return "medium" if readings >= 3 else "low"
+
+
 def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
           ref_capacity_kwh: float | None, window_end: int | None = None) -> tuple[list[Metric], dict]:
     G1, G2 = "Battery performance & condition", "Advanced battery intelligence"
@@ -101,9 +109,10 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     # ---- From polling alone --------------------------------------------
     nominal = _nums(tele, "NominalFullPackEnergyKwh")
     nominal_kwh = round(median(nominal), 1) if nominal else None
-    soh, method = res.soh_pct, "rated range at 100 % vs. range when new"
+    soh, method, confidence = res.soh_pct, "rated range at 100 % vs. range when new", res.confidence
     if nominal_kwh and ref_capacity_kwh:
         soh, method = round(nominal_kwh / ref_capacity_kwh * 100, 1), "BMS nominal full pack energy vs. capacity when new"
+        confidence = _bms_confidence(soh, len(nominal), res)
     x = Metric("soh", "State of Health (SoH)", G1)
     if soh is not None:
         x.value = f"{soh:.1f} %"
@@ -144,7 +153,7 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
             x.value, x.status = "Fair", "watch"
         else:
             x.value, x.status = "Good", "ok"
-        x.detail = f"Confidence in the estimate: {res.confidence}."
+        x.detail = f"Confidence in the estimate: {confidence}."
         if bms_alerts:
             x.detail += f" {len(bms_alerts)} recent BMS alert(s)."
     elif bms_alerts:                       # a known battery fault is worth showing even without an estimate
@@ -291,7 +300,8 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
             "From the car's recent alerts list."
     m.append(x)
 
-    return m, {"soh_pct": soh, "soh_method": method if soh is not None else None, "telemetry": have_tele}
+    return m, {"soh_pct": soh, "soh_method": method if soh is not None else None, "confidence": confidence,
+               "telemetry": have_tele}
 
 
 def energy(tele: dict) -> dict:

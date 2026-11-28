@@ -91,6 +91,10 @@ def init() -> None:
         if "tesla_sub" not in {r["name"] for r in c.execute("PRAGMA table_info(accounts)")}:
             c.execute("ALTER TABLE accounts ADD COLUMN tesla_sub TEXT")     # databases from before the column
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_sub ON accounts(tesla_sub) WHERE tesla_sub IS NOT NULL")
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE name='telemetry_unique'").fetchone():
+            # Databases from before the index may hold repeated deliveries; keep the first of each.
+            c.execute("DELETE FROM telemetry WHERE rowid NOT IN (SELECT min(rowid) FROM telemetry GROUP BY vin, ts, field)")
+            c.execute("CREATE UNIQUE INDEX telemetry_unique ON telemetry(vin, ts, field)")
 
 
 def enc(s: str | None) -> bytes | None:
@@ -141,11 +145,17 @@ def normalize_telemetry(data: dict) -> dict[str, float | str]:
 
 
 def insert_telemetry(vin: str, ts: int, data: dict) -> int:
+    """Store one record's values; returns how many were new.
+
+    The car resends buffered records and HTTP dispatchers retry, so the same
+    (vin, ts, field) can arrive more than once. Only the first copy is kept.
+    """
     rows = [(vin, ts, k, v if isinstance(v, float) else None, None if isinstance(v, float) else v)
             for k, v in normalize_telemetry(data).items()]
     with conn() as c:
-        c.executemany("INSERT INTO telemetry(vin, ts, field, num, txt) VALUES (?,?,?,?,?)", rows)
-    return len(rows)
+        before = c.total_changes
+        c.executemany("INSERT OR IGNORE INTO telemetry(vin, ts, field, num, txt) VALUES (?,?,?,?,?)", rows)
+        return c.total_changes - before
 
 
 def load_telemetry(vin: str, start: int, end: int) -> dict[str, list[tuple[int, float | str]]]:

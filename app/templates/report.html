@@ -35,7 +35,7 @@
     <div class="small mut">Report ID: <span class="mono">{{ rep.report_id }}</span><br>
       Observed: {{ a.started_at|dt }} → {{ a.ends_at|dt }}<br>
       Assessment date: {{ a.ends_at|d }}<br>Valid until (30 days): {{ valid_until|d }}<br>
-      Confidence: {{ e.confidence }} · {{ e.samples_online }} of {{ e.samples_total }} samples online</div>
+      Confidence: {{ s.confidence or e.confidence }} · {{ e.samples_online }} of {{ e.samples_total }} samples online</div>
   </div>
 </div>
 

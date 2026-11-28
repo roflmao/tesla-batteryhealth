@@ -22,7 +22,7 @@ def load(path: str) -> list[dict]:
 def replay(path: str) -> dict:
     start, recorded = {}, None
     samples: list[soh.Sample] = []
-    tele: dict[str, list] = {}
+    tele: dict[str, dict] = {}
     alerts: list[dict] = []
     for ev in load(path):
         t, kind, d = ev["t"], ev["kind"], ev.get("data")
@@ -38,14 +38,14 @@ def replay(path: str) -> dict:
             samples.append(soh.Sample.from_vehicle_data(t, d))
         elif kind == "telemetry":
             for k, v in db.normalize_telemetry(d["data"]).items():
-                tele.setdefault(k, []).append((int(d["ts"]), v))
+                tele.setdefault(k, {}).setdefault(int(d["ts"]), v)       # first copy wins, as in the database
         elif kind == "alerts":
             alerts.extend(map(worker.alert_row, tesla.parse_alerts(d)))
         elif kind == "done":
             recorded = d
     lo, hi = start.get("started_at", 0), (recorded or {}).get("ends_at", float("inf"))
     last_event = max((ev["t"] for ev in load(path)), default=None)
-    tele = {k: sorted(x for x in v if lo <= x[0] <= hi) for k, v in tele.items()}
+    tele = {k: sorted(x for x in v.items() if lo <= x[0] <= hi) for k, v in tele.items()}
     tele = {k: v for k, v in tele.items() if v}
     alert_rows = worker.clean_alerts(alerts)
     ref_range, ref_cap = start.get("ref_range_km"), start.get("ref_capacity_kwh")
@@ -85,7 +85,7 @@ def main(argv: list[str]) -> None:
         return
     rep = replay(argv[0])
     e = rep["estimate"]
-    print(f"samples: {e['samples_online']} online of {e['samples_total']}, confidence {e['confidence']}")
+    print(f"samples: {e['samples_online']} online of {e['samples_total']}, confidence {rep['summary']['confidence']}")
     for m in rep["metrics"]:
         print(f"  {m['label']:<28} {m['value']:<26} {m['status']}")
     for n in e["notes"]:

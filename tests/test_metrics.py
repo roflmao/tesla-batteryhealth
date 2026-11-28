@@ -99,3 +99,19 @@ def test_telemetry_config_requests_every_motor_the_report_reads():
 def telemetry_fields_path():
     import os
     return os.path.join(os.path.dirname(os.path.dirname(__file__)), "scripts", "telemetry_fields.json")
+
+
+def _summary(tele, res):
+    return metrics.build(res, tele, [], 500, 75.0)[1]
+
+
+def test_confidence_follows_the_bms_figure_when_it_is_shown():
+    from app.soh import Result
+    agreeing = Result(soh_pct=92.0, confidence="high")
+    tele = {"NominalFullPackEnergyKwh": [(i, 69.0) for i in range(5)]}           # 92 % of 75 kWh
+    assert _summary(tele, agreeing)["confidence"] == "high"
+    tele = {"NominalFullPackEnergyKwh": [(i, 60.0) for i in range(5)]}           # 80 %, 12 points off polling
+    assert _summary(tele, agreeing)["confidence"] == "low"
+    assert _summary(tele, Result())["confidence"] == "medium"                   # BMS only, five readings
+    assert _summary({"NominalFullPackEnergyKwh": [(0, 60.0)]}, Result())["confidence"] == "low"
+    assert _summary({}, agreeing)["confidence"] == "high"                       # no BMS: polling confidence

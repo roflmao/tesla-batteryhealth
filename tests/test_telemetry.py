@@ -153,3 +153,30 @@ def test_skipped_car_gets_a_readable_reason(client, monkeypatch):
     monkeypatch.setattr(main.client, "telemetry_enable", refuse)
     r = client.post(f"/telemetry/{VIN}/enable", follow_redirects=True)
     assert "Model S and X built before 2018" in r.text
+
+
+def test_repeated_delivery_is_stored_once(client):
+    a = running(client)
+    rec = {"vin": VIN, "ts": a["started_at"] + 3, "data": {"NominalFullPackEnergyKwh": 70.0, "Soc": 55.0}}
+    assert telemetry.store([rec])["stored"] == 2
+    again = telemetry.store([rec, rec])
+    assert (again["stored"], again["skipped"]) == (0, 2)
+    assert stored("NominalFullPackEnergyKwh") == [70.0]
+
+
+def test_existing_duplicates_are_removed_on_upgrade(tmp_path):
+    import sqlite3
+    from app import db as dbmod
+    path = tmp_path / "old.db"
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE telemetry (vin TEXT NOT NULL, ts INTEGER NOT NULL, field TEXT NOT NULL, num REAL, txt TEXT)")
+    c.executemany("INSERT INTO telemetry VALUES (?,?,?,?,?)", [("V", 1, "Soc", 50.0, None)] * 3 + [("V", 2, "Soc", 51.0, None)])
+    c.commit(); c.close()
+    object.__setattr__(dbmod.cfg, "db_path", str(path))             # cfg is frozen; point it at the old database
+    try:
+        dbmod.init()
+        with dbmod.conn() as conn:
+            assert conn.execute("SELECT count(*) FROM telemetry").fetchone()[0] == 2
+    finally:
+        import os
+        object.__setattr__(dbmod.cfg, "db_path", os.environ["BH_DB_PATH"])

@@ -64,7 +64,11 @@ def store(records: list) -> dict:
         if not affected:
             skipped += 1
             continue
-        stored += db.insert_telemetry(vin, ts, data)
+        new = db.insert_telemetry(vin, ts, data)
+        if not new:                                # a repeated delivery: nothing to log or rebuild
+            skipped += 1
+            continue
+        stored += new
         for a in affected:
             runlog.record(a, "telemetry", {"ts": ts, "data": data})
             if a["status"] == "done":
