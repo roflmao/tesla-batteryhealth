@@ -271,37 +271,6 @@ returns the key. `BH_BASIC_AUTH` is a minimal gate in front of the UI; prefer
 your SSO proxy, but leave `/.well-known/`, `/auth/callback` and `/ingest/`
 reachable as needed. `GET /healthz` is the liveness/readiness endpoint.
 
-#### Restricting access by country (optional)
-
-The UI can be limited to one country at the proxy, but two paths must stay
-open to the world: Tesla fetches the public key from abroad (at registration
-and whenever a key is paired with a car), and certificate renewal over the HTTP
-challenge is checked from abroad too. With nginx's GeoIP2 module, replace
-`location /` in the HTTPS server block with:
-
-    # in the http block
-    map $geoip2_data_country_iso_code $allowed_country {
-        default 0;
-        NO      1;       # the country to allow
-    }
-
-    # in the server block
-    location /.well-known/appspecific/ {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-    }
-    location / {
-        if ($allowed_country = 0) { return 403; }
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto https;
-    }
-
-Keep `/.well-known/acme-challenge/` on port 80 unrestricted, and do not apply
-the rule to the Fleet Telemetry port: cars connect to it over the mobile
-network. This is a filter, not authentication; combine it with
-`BH_BASIC_AUTH` or an SSO proxy if the sign-in page should not be public.
-
 ### 4. Register the domain with Tesla (once)
 
     sudo docker run --rm --env-file /etc/batteryhealth/.env batteryhealth \
@@ -315,7 +284,7 @@ Then open `https://<host>`, sign in with Tesla and start an assessment.
 |---|---|
 | `register` fails with `unauthorized_client` | The client secret does not match the client ID: truncated copy, stray space, or quotes in the env file. |
 | `register` fails with `client_not_found` | The client ID is wrong, often because of quotes in the env file. |
-| `register` fails with `424 Public key download failed` | Tesla could not fetch the key over HTTPS on port 443: proxy not configured yet, certificate invalid, or the path is blocked, for example by a country rule. |
+| `register` fails with `424 Public key download failed` | Tesla could not fetch the key over HTTPS on port 443: proxy not configured yet, certificate invalid, or the path is blocked by an access rule. |
 | Tesla's sign-in page says "Client authentication failed" | The running container still has an old client ID; re-create it after editing the env file. |
 | The app exits at startup with `BH_SECRET_KEY must be set` | Set a random value of at least 16 characters. |
 
