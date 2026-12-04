@@ -1,0 +1,648 @@
+{
+ "_comment": "Usable battery capacity when new, for pre-filling the start form as a suggestion. A value is suggested only when every entry matching the car's model, year, plant, VIN character 7 (from model year 2024) and trim agrees, so overlapping and conflicting entries deliberately suppress a suggestion. Most figures are ev-database estimates for European-market cars. Compiled November 2026.",
+ "capacity": [
+  {
+   "model": "Model 3",
+   "years": [
+    2019,
+    2020
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 49.0,
+   "source": "https://ev-database.org/car/1177/Tesla-Model-3-Standard-Range-Plus",
+   "note": "Standard Range Plus, Panasonic NCA"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2021,
+    2021
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 51.0,
+   "source": "https://ev-database.org/car/1485/Tesla-Model-3-Standard-Range-Plus",
+   "note": "Standard Range Plus, Panasonic 2170L"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2020,
+    2021
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 52.5,
+   "source": "https://ev-database.org/car/1320/Tesla-Model-3-Standard-Range-Plus",
+   "note": "Standard Range Plus, CATL LFP"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2022,
+    2023
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 57.0,
+   "source": "https://ev-database.org/car/1555/Tesla-Model-3-RWD",
+   "note": "RWD, CATL 6L LFP"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2023,
+    2025
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": "F",
+   "trim_badging": null,
+   "usable_kwh": 57.0,
+   "source": "https://ev-database.org/car/1991/Tesla-Model-3-RWD",
+   "note": "Highland RWD, CATL 6L LFP"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2025,
+    2026
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": "F",
+   "trim_badging": null,
+   "usable_kwh": 60.0,
+   "source": "https://ev-database.org/car/3186/Tesla-Model-3-RWD",
+   "note": "Highland RWD, CATL 6M LFP"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2018,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 73.5,
+   "source": "https://ev-database.org/car/1100/Tesla-Model-3-Long-Range-RWD",
+   "note": "Long Range RWD, Panasonic NCA"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2019,
+    2020
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 73.5,
+   "source": "https://ev-database.org/car/1138/Tesla-Model-3-Long-Range-AWD",
+   "note": "Long Range AWD, Panasonic NCA"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2020,
+    2021
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 72.0,
+   "source": "https://ev-database.org/car/1321/Tesla-Model-3-Long-Range-AWD",
+   "note": "Long Range AWD, LG M48; same years also shipped with Panasonic 2170L"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2021,
+    2021
+   ],
+   "plants": null,
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 76.0,
+   "source": "https://ev-database.org/car/1525/Tesla-Model-3-Long-Range-AWD",
+   "note": "Long Range AWD, Panasonic 2170L; region and date dependent"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2021,
+    2023
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 77.0,
+   "source": "https://www.evspecs.org/tech-specs/tesla/model-3-2017-2023/long-range-panasonic-battery",
+   "note": "Panasonic 2170L; conflicts with the 76 kWh estimate for the same pack"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2021,
+    2023
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 76.0,
+   "source": "https://ev-database.org/car/1525/Tesla-Model-3-Long-Range-AWD",
+   "note": "Panasonic 2170L; conflicts with 77 kWh from evspecs"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2022,
+    2023
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 75.0,
+   "source": "https://ev-database.org/car/1591/Tesla-Model-3-Long-Range-AWD",
+   "note": "Long Range AWD, LG 5L; some markets got the 72 kWh LG M48"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2022,
+    2023
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 72.0,
+   "source": "https://ev-database.org/car/1321/Tesla-Model-3-Long-Range-AWD",
+   "note": "LG M48 also delivered in some markets"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2022,
+    2023
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 75.0,
+   "source": "https://ev-database.org/car/1620/Tesla-Model-3-Performance",
+   "note": "Performance, LG 5L"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2023,
+    2025
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 75.0,
+   "source": "https://ev-database.org/car/1992/Tesla-Model-3-Long-Range-AWD",
+   "note": "Highland Long Range / Performance, LG 5L"
+  },
+  {
+   "model": "Model 3",
+   "years": [
+    2025,
+    2026
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 79.0,
+   "source": "https://ev-database.org/car/3331/Tesla-Model-3-Long-Range-AWD",
+   "note": "Highland Long Range / Performance, LG 5M, from October 2025"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2021,
+    2022
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 72.0,
+   "source": "https://ev-database.org/car/1182/Tesla-Model-Y-Long-Range-AWD",
+   "note": "Long Range AWD, LG M48"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2022,
+    2025
+   ],
+   "plants": [
+    "C",
+    "B"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 75.0,
+   "source": "https://ev-database.org/car/1619/Tesla-Model-Y-Long-Range-AWD",
+   "note": "Long Range / Performance, LG 5L"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2022,
+    2025
+   ],
+   "plants": [
+    "C",
+    "B"
+   ],
+   "vin7": "F",
+   "trim_badging": null,
+   "usable_kwh": 57.0,
+   "source": "https://ev-database.org/car/1743/Tesla-Model-Y-RWD",
+   "note": "RWD LFP, CATL 6L or BYD Blade, same usable capacity"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2025,
+    2026
+   ],
+   "plants": [
+    "C",
+    "B"
+   ],
+   "vin7": "F",
+   "trim_badging": null,
+   "usable_kwh": 60.0,
+   "source": "https://ev-database.org/car/3103/Tesla-Model-Y",
+   "note": "Juniper RWD, CATL 6M LFP"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2025,
+    2025
+   ],
+   "plants": [
+    "C",
+    "B"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 75.0,
+   "source": "https://ev-database.org/car/3104/Tesla-Model-Y-Long-Range-AWD",
+   "note": "Juniper Long Range AWD, LG 5L"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2025,
+    2026
+   ],
+   "plants": [
+    "C",
+    "B"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 79.0,
+   "source": "https://ev-database.org/car/3843/Tesla-Model-Y-Premium-AWD",
+   "note": "Juniper Long Range / Performance, LG 5M, from October 2025"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2025,
+    2026
+   ],
+   "plants": [
+    "C"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 82.0,
+   "source": "https://carsguide.com.au/car-news/2026-tesla-model-y-battery-boost-pushes-range-to-new-benchmark-electric-car-suv-king-now",
+   "note": "Boosted China-built export Long Range AWD; estimate"
+  },
+  {
+   "model": "Model Y",
+   "years": [
+    2026,
+    2026
+   ],
+   "plants": [
+    "C",
+    "B"
+   ],
+   "vin7": "E",
+   "trim_badging": null,
+   "usable_kwh": 74.0,
+   "source": "https://ev-database.org/car/3417/Tesla-Model-Y-Long-Range-RWD",
+   "note": "Long Range / Premium RWD with Tesla 4680 cells"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2016,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "75",
+    "75d"
+   ],
+   "usable_kwh": 72.5,
+   "source": "https://ev-database.org/car/1070/Tesla-Model-S-75D",
+   "note": "75 / 75D; Electrek BMS readout agrees (72.6)"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2015,
+    2017
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "90d",
+    "p90d"
+   ],
+   "usable_kwh": 81.8,
+   "source": "https://electrek.co/2016/12/14/tesla-battery-capacity/",
+   "note": "90D / P90D, from BMS data"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2016,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "100d",
+    "p100d"
+   ],
+   "usable_kwh": 95.0,
+   "source": "https://ev-database.org/car/1088/Tesla-Model-S-100D",
+   "note": "100D / P100D; estimate, a teardown-based derivation gives 98.4"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2016,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "100d",
+    "p100d"
+   ],
+   "usable_kwh": 98.4,
+   "source": "https://teslamotorsclub.com/tmc/threads/p-100d-battery-capacity-question.99416/",
+   "note": "Disputed forum derivation; listed so 100D is not suggested with false certainty"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2019,
+    2020
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 95.0,
+   "source": "https://ev-database.org/car/1194/Tesla-Model-S-Long-Range",
+   "note": "Long Range"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2019,
+    2021
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 98.0,
+   "source": "https://ev-database.org/car/1323/Tesla-Model-S-Long-Range-Plus",
+   "note": "Long Range Plus; not separable from Long Range by VIN"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2021,
+    2025
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 95.0,
+   "source": "https://ev-database.org/car/1405/Tesla-Model-S-Plaid",
+   "note": "Refresh Long Range / Plaid"
+  },
+  {
+   "model": "Model S",
+   "years": [
+    2021,
+    2025
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 92.6,
+   "source": "https://www.arenaev.com/tesla_model_s_lr_2021-specs-54.php",
+   "note": "Conflicting figure for the refresh pack"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2016,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "75",
+    "75d"
+   ],
+   "usable_kwh": 72.5,
+   "source": "https://ev-database.org/car/1052/Tesla-Model-X-75D",
+   "note": "75 / 75D; Electrek BMS readout agrees (72.6)"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2015,
+    2017
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "90d",
+    "p90d"
+   ],
+   "usable_kwh": 81.8,
+   "source": "https://electrek.co/2016/12/14/tesla-battery-capacity/",
+   "note": "90D / P90D, from BMS data"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2016,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "100d",
+    "p100d"
+   ],
+   "usable_kwh": 95.0,
+   "source": "https://ev-database.org/car/1089/Tesla-Model-X-100D",
+   "note": "100D / P100D; estimate, a teardown-based derivation gives 98.4"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2016,
+    2019
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": [
+    "100d",
+    "p100d"
+   ],
+   "usable_kwh": 98.4,
+   "source": "https://teslamotorsclub.com/tmc/threads/p-100d-battery-capacity-question.99416/",
+   "note": "Disputed forum derivation; listed so 100D is not suggested with false certainty"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2019,
+    2020
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 95.0,
+   "source": "https://ev-database.org/car/1198/Tesla-Model-X-Long-Range",
+   "note": "Long Range"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2019,
+    2021
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 98.0,
+   "source": "https://ev-database.org/car/1325/Tesla-Model-X-Long-Range-Plus",
+   "note": "Long Range Plus; not separable from Long Range by VIN"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2021,
+    2025
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 95.0,
+   "source": "https://ev-database.org/car/1405/Tesla-Model-S-Plaid",
+   "note": "Refresh Long Range / Plaid"
+  },
+  {
+   "model": "Model X",
+   "years": [
+    2021,
+    2025
+   ],
+   "plants": [
+    "F"
+   ],
+   "vin7": null,
+   "trim_badging": null,
+   "usable_kwh": 92.6,
+   "source": "https://www.arenaev.com/tesla_model_s_lr_2021-specs-54.php",
+   "note": "Conflicting figure for the refresh pack"
+  }
+ ]
+}
