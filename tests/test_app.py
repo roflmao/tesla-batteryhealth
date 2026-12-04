@@ -149,3 +149,22 @@ def test_one_slow_car_does_not_hold_up_the_others(client, monkeypatch):
     finally:
         object.__setattr__(worker.cfg, "poll_seconds", saved)
     assert calls["SLOW0000000000001"] == 1 and calls["FAST0000000000001"] >= 2
+
+
+def test_fault_code_table_fits_its_card(client):
+    url = start(client).headers["location"]
+    with db.conn() as conn:
+        aid = conn.execute("SELECT id FROM assessments WHERE status='running'").fetchone()["id"]
+
+        def only(audience):
+            conn.execute("DELETE FROM alerts WHERE assessment_id=?", (aid,))
+            conn.execute("INSERT INTO alerts(assessment_id, ts, name, audience, user_text) VALUES (?,?,?,?,?)",
+                         (aid, "2026-11-19T23:53:00Z", "PCS_a090_expectedAcVoltageSourceMissing", audience, "Charging slowed"))
+            conn.commit()
+            return client.get(url).text
+
+        html = only("")
+        assert "PCS_a090_expectedAcVoltageSourceMissing" in html
+        assert "<th>Audience</th>" not in html                  # no alert names one: an all-dash column is noise
+        assert 'class="mono wrap' in html                       # long codes must break instead of widening the table
+        assert "<th>Audience</th>" in only("service")
