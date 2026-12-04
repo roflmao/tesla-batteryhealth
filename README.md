@@ -432,6 +432,18 @@ Notes:
   server against. Tesla's `check_server_cert.sh` (in the fleet-telemetry
   repository) verifies that hostname, port and chain fit together.
 - The signals requested and their intervals are in `scripts/telemetry_fields.json`.
+  The car sends a signal only when its value changes, and no more often than
+  its interval, so a parked car is quiet for long stretches; charging or
+  driving makes data arrive. Signals a car does not have (the rear left/right
+  motors on anything but a tri-motor car) never arrive.
+- Run the `docker run` commands with the paths they name in place. If the file
+  given to `-v` does not exist, for example because `$PWD` is not the
+  checkout, Docker creates an empty directory there and the telemetry server
+  stops with `read /etc/fleet-telemetry/config.json: is a directory`. Remove
+  that directory and the container, then start it again with the right path.
+- The telemetry server and the command proxy keep no state. Removing and
+  re-creating either container loses nothing, and the car reconnects on its
+  own without the configuration being sent again.
 - Other dispatchers work too: anything that can POST fleet-telemetry's decoded
   JSON records to `/ingest/telemetry` with `Authorization: Bearer $BH_INGEST_TOKEN`
   (see the docstring in `app/main.py`).
@@ -440,13 +452,22 @@ Notes:
 ## Known gaps
 
 - **Verified against one real car so far.** Sign-in, partner registration,
-  polling, VIN decoding, the range-based estimate and the alerts list have run
-  against a real Model Y. Not yet exercised with real data: the charge-based
-  estimate, the optional wake-up, accounts with more than 100 vehicles, and
-  Fleet Telemetry with a real car. For telemetry, the app has been run against
-  Tesla's actual `fleet-telemetry` and `vehicle-command` containers, but no car
-  has streamed to it yet: the configuration request, the certificate chain, and
-  the units of `IsolationResistance` and the temperature signals are untested.
+  polling, VIN decoding, the range-based estimate, the alerts list and Fleet
+  Telemetry (key pairing, the configuration request, the certificate chain and
+  24 hours of streaming) have run against a real Model Y. Not yet exercised
+  with real data: the charge-based estimate, the BMS-based estimate against an
+  entered capacity, the optional wake-up, and accounts with more than 100
+  vehicles. What that car showed:
+  - `ChargerPhases` read 2 while the car drew 11 kW, which needs three phases.
+    The report repeats the car's figure and says so; it cannot tell a
+    three-phase supply from a reduced one.
+  - `LifetimeEnergyGainedRegen` never arrived, so the report had no
+    regenerated-energy line.
+  - `BrickSocMinPercent` read above `Soc`, so the two are not on the same
+    scale on every car. The gap between them is shown only when it is not
+    negative.
+  - Module temperatures were plausible as degrees Celsius. The unit of
+    `IsolationResistance` is still unconfirmed and is shown as reported.
 - **Accounts are keyed on the Tesla user id** read from the sign-in's
   `id_token`. If Tesla's token response carries no `id_token`, each sign-in
   becomes a new account and earlier assessments are not listed after signing in
