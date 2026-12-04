@@ -168,3 +168,15 @@ def test_fault_code_table_fits_its_card(client):
         assert "<th>Audience</th>" not in html                  # no alert names one: an all-dash column is noise
         assert 'class="mono wrap' in html                       # long codes must break instead of widening the table
         assert "<th>Audience</th>" in only("service")
+
+
+def test_capacity_card_marks_a_figure_that_includes_the_buffer(client):
+    # Original capacity is usable capacity; a BMS figure with the reserve buffer in it must not sit unmarked below it.
+    url = start(client, ref_capacity_kwh="75").headers["location"]
+    with db.conn() as conn:
+        a = conn.execute("SELECT * FROM assessments WHERE status='running'").fetchone()
+        conn.execute("DELETE FROM telemetry")
+        conn.execute("UPDATE assessments SET status='done' WHERE id=?", (a["id"],))   # keep the simulator from adding readings
+    db.insert_telemetry(VIN, a["started_at"] + 5, {"NominalFullPackEnergyKwh": 71.5})
+    html = client.get(url).text
+    assert "Current capacity (incl. reserve buffer)" in html and "71.5 kWh" in html
