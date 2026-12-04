@@ -126,7 +126,7 @@ charging. Tesla gives each developer account a USD 10 monthly discount. See
 | Metric | Needs | Source | Kind |
 |---|---|---|---|
 | State of Health | login only | rated range at 100 % vs new; charge session; BMS nominal pack energy if telemetry is on | measured / BMS |
-| Battery Capacity | login only | kWh added / SoC gained over a charge, or `NominalFullPackEnergyKwh` | measured / BMS |
+| Battery Capacity | login only | kWh added / SoC gained over a charge, or `NominalFullPackEnergyKwh` less the reserve buffer when it could be measured | measured / BMS |
 | Estimated Range | login only | `battery_range` extrapolated to 100 % | BMS |
 | Battery Status | login only | SoH bands + BMS alerts | derived |
 | Fast Charge Percentage | telemetry | `LifetimeDcChargeEnergyKwh` / `LifetimeEnergyChargedKwh` | lifetime counter |

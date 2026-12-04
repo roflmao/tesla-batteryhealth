@@ -65,9 +65,23 @@ def test_capacity_is_compared_with_new_on_the_usable_basis():
     tele = _pack()
     derived = metrics.derive_capacity(tele, 561)                # 77.7 kWh usable when new
     cap = {m.key: m for m in metrics.build(Result(), tele, [], 561, None, derived=derived)[0]}["capacity"]
-    assert cap.value == "81.3 kWh"
-    assert "reserve buffer" in cap.detail and "usable now: about 77.0 kWh" in cap.detail
+    assert cap.value == "77.0 kWh"                              # usable, like the figure when new beside it
+    assert "81.3 kWh" in cap.detail and "less the reserve buffer of about 4.3 kWh" in cap.detail
     assert "When new: about 77.7 kWh usable" in cap.detail
+
+
+def test_capacity_without_a_measured_buffer_is_the_bms_figure():
+    from app.soh import Result
+    tele = {"NominalFullPackEnergyKwh": [(i, 69.0) for i in range(5)]}
+    cap = {m.key: m for m in metrics.build(Result(), tele, [], 500, 75.0)[0]}["capacity"]
+    assert cap.value == "69.0 kWh" and "including the reserve buffer" in cap.detail
+
+
+def test_simulated_car_counts_the_buffer_in_its_nominal_pack_energy():
+    # As a real car does: nominal full pack energy = usable capacity + the reserve below 0 %.
+    from app import mock
+    t = mock.MockClient().telemetry(mock.VIN)
+    assert t["NominalFullPackEnergyKwh"] == __import__("pytest").approx(mock.TRUE_CAPACITY_KWH + mock.BUFFER_KWH, abs=0.2)
 
 
 def test_bms_soh_leaves_the_reserve_buffer_out_when_it_is_known():

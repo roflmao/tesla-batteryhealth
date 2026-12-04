@@ -242,9 +242,11 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
 
     x = Metric("capacity", "Battery Capacity", G1)
     if nominal_kwh:
-        x.value, x.status = f"{nominal_kwh} kWh", "info"
-        x.detail = "Nominal full pack energy reported by the BMS, including the reserve buffer" + (
-            f" of about {buffer_kwh} kWh; usable now: about {usable_kwh} kWh." if usable_kwh else ".")
+        # Shown next to the usable capacity when new, so usable here too whenever the buffer is known.
+        x.value, x.status = f"{usable_kwh or nominal_kwh} kWh", "info"
+        x.detail = (f"Usable: nominal full pack energy reported by the BMS ({nominal_kwh} kWh) "
+                    f"less the reserve buffer of about {buffer_kwh} kWh." if usable_kwh else
+                    "Nominal full pack energy reported by the BMS, including the reserve buffer.")
     elif res.capacity_kwh:
         x.value, x.status = f"{res.capacity_kwh} kWh", "info"
         x.detail = (f"Measured over a charge from {res.session_soc_from:.0f} % to {res.session_soc_to:.0f} % "
