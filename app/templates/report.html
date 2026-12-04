@@ -49,7 +49,7 @@
     <table style="margin-top:10px">
       {% set ref = rep.reference or {} %}
       <tr><td>Original capacity</td><td style="font-weight:600">{% if ref.capacity_source == "derived" %}about {{ ref.capacity_kwh }} kWh <span class="small mut" style="font-weight:400">(derived from range when new)</span>{% elif a.ref_capacity_kwh %}{{ a.ref_capacity_kwh }} kWh{% else %}not entered{% endif %}</td></tr>
-      {{ kv("Current capacity", mk.capacity) }}
+      {{ kv("Current capacity (incl. reserve buffer)" if rep.summary.capacity_includes_buffer else "Current capacity", mk.capacity) }}
       {{ kv("Fast charge percentage", mk.fast_charge) }}{{ kv("Average charge limit (window)", mk.charge_limit) }}{{ kv("Battery temperature (window)", mk.temperature) }}
     </table>
   </div>

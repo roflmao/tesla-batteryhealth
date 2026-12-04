@@ -200,7 +200,8 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
 
     The BMS nominal full pack energy includes the reserve buffer below 0 %,
     which usable capacity does not, so the buffer is taken off before the two
-    are compared whenever the window allowed it to be measured.
+    are compared. Until the window allows the buffer to be measured, the
+    polling estimate is the headline figure instead.
     """
     G1, G2 = "Battery performance & condition", "Advanced battery intelligence"
     m: list[Metric] = []
@@ -216,7 +217,9 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     fit = _range_fit(tele)
     buffer_kwh = round(fit[1], 1) if fit else None
     usable_kwh = round(nominal_kwh - buffer_kwh, 1) if nominal_kwh and buffer_kwh is not None else None
-    bms_method = bool(nominal_kwh and ref_capacity_kwh)
+    # Without a measured buffer the BMS figure reads a few points high, so it only stands in when
+    # polling gave no estimate at all (and is then labelled as such).
+    bms_method = bool(nominal_kwh and ref_capacity_kwh and (usable_kwh or res.soh_pct is None))
     if bms_method and usable_kwh:
         soh = round(usable_kwh / ref_capacity_kwh * 100, 1)
         method = "BMS nominal full pack energy less the reserve buffer vs. usable capacity when new"
@@ -429,7 +432,10 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     m.append(x)
 
     return m, {"soh_pct": soh, "soh_method": method if soh is not None else None, "confidence": confidence,
-               "telemetry": have_tele}
+               "telemetry": have_tele,
+               # True when Battery Capacity is the BMS figure with the reserve buffer still in it,
+               # which is not comparable with the usable capacity when new.
+               "capacity_includes_buffer": bool(nominal_kwh and not usable_kwh)}
 
 
 def energy(tele: dict) -> dict:

@@ -187,10 +187,9 @@ def _summary(tele, res):
 def test_confidence_follows_the_bms_figure_when_it_is_shown():
     from app.soh import Result
     agreeing = Result(soh_pct=92.0, confidence="high")
-    tele = {"NominalFullPackEnergyKwh": [(i, 69.0) for i in range(5)]}           # 92 % of 75 kWh
-    assert _summary(tele, agreeing)["confidence"] == "high"
-    tele = {"NominalFullPackEnergyKwh": [(i, 60.0) for i in range(5)]}           # 80 %, 12 points off polling
-    assert _summary(tele, agreeing)["confidence"] == "low"
+    assert _summary(_pack(nominal=72.0, buffer=3.0), agreeing)["confidence"] == "high"      # 69 usable: 92 % of 75 kWh
+    assert _summary(_pack(nominal=63.0, buffer=3.0), agreeing)["confidence"] == "low"       # 80 %, 12 points off polling
+    tele = {"NominalFullPackEnergyKwh": [(i, 60.0) for i in range(5)]}
     assert _summary(tele, Result())["confidence"] == "medium"                   # BMS only, five readings
     assert _summary({"NominalFullPackEnergyKwh": [(0, 60.0)]}, Result())["confidence"] == "low"
     assert _summary({}, agreeing)["confidence"] == "high"                       # no BMS: polling confidence
@@ -204,3 +203,22 @@ def test_method_names_the_estimate_actually_used():
     both = Result(soh_pct=90.0, soh_range_pct=90.0, soh_charge_pct=88.0, confidence="high")
     assert metrics.build(both, {}, [], 500, 75.0)[1]["soh_method"].startswith("rated range")
     assert metrics.build(Result(), {}, [], 500, 75.0)[1]["soh_method"] is None
+
+
+def test_uncorrected_bms_figure_does_not_replace_a_polling_estimate():
+    # Early in a window the buffer is not measurable yet; the BMS figure would read about four points high.
+    from app.soh import Result
+    tele = {"NominalFullPackEnergyKwh": [(i, 71.5) for i in range(5)]}
+    polled = Result(soh_pct=91.2, soh_range_pct=91.2, soh_range_low=90.3, soh_range_high=92.0, confidence="medium")
+    mets, summary = metrics.build(polled, tele, [], 507, 75.0)
+    assert summary["soh_pct"] == 91.2 and summary["soh_method"].startswith("rated range")
+    assert summary["confidence"] == "medium"
+    assert "read a few points high" not in {m.key: m for m in mets}["soh"].detail
+
+
+def test_summary_says_whether_the_capacity_figure_includes_the_buffer():
+    from app.soh import Result
+    nominal_only = {"NominalFullPackEnergyKwh": [(i, 71.5) for i in range(5)]}
+    assert metrics.build(Result(), nominal_only, [], 507, 75.0)[1]["capacity_includes_buffer"] is True
+    assert metrics.build(Result(), _pack(), [], 561, 77.7)[1]["capacity_includes_buffer"] is False
+    assert metrics.build(Result(), {}, [], 507, 75.0)[1]["capacity_includes_buffer"] is False
