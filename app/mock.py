@@ -5,7 +5,8 @@ import os
 
 from .tesla import VehicleUnavailable
 
-TRUE_CAPACITY_KWH = 68.4   # what the simulated pack really holds
+TRUE_CAPACITY_KWH = 68.4   # usable energy the simulated pack really holds
+BUFFER_KWH = 3.0           # reserve below 0 %; part of the BMS's nominal full pack energy, as on a real car
 TRUE_FULL_RANGE_MI = 289.0
 VIN = os.environ.get("BH_MOCK_VIN", "5YJ3MOCK0NF000001")
 CAR_TYPES = {"S": "models", "X": "modelx", "3": "model3", "Y": "modely"}
@@ -72,8 +73,8 @@ class MockClient:
         charging = 4 <= t < 4 + 14
         soc = min(41.6 + max(0, t - 4) * 0.25 * 11.0 / TRUE_CAPACITY_KWH * 100 + max(0, 2 - t) * 3.0, 90.0)
         return {
-            "NominalFullPackEnergyKwh": 68.4 + (t % 3) * 0.05,
-            "EnergyRemaining": round(3.0 + TRUE_CAPACITY_KWH * soc / 100, 2), "RatedRange": round(TRUE_FULL_RANGE_MI * soc / 100, 1),
+            "NominalFullPackEnergyKwh": TRUE_CAPACITY_KWH + BUFFER_KWH + (t % 3) * 0.05,
+            "EnergyRemaining": round(BUFFER_KWH + TRUE_CAPACITY_KWH * soc / 100, 2), "RatedRange": round(TRUE_FULL_RANGE_MI * soc / 100, 1),
             "BrickVoltageMax": 3.912 + t * 0.01, "BrickVoltageMin": 3.900 + t * 0.01,
             "NumBrickVoltageMin": 37 if t % 4 else 12, "NumBrickVoltageMax": 5,
             "BrickSocMinPercent": 40.9 + t * 4, "Soc": 41.6 + t * 4,
