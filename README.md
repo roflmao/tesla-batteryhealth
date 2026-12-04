@@ -100,6 +100,9 @@ Telemetry is on (`app/soh.py`, `app/metrics.py`):
   new it gives SoH.
 - **BMS nominal pack energy** (`NominalFullPackEnergyKwh` from Fleet Telemetry)
   is used as the headline figure when both it and capacity when new are known.
+  It includes the reserve buffer below 0 %, which usable capacity does not, so
+  the buffer is taken off first whenever the window had enough charging or
+  driving to measure it; otherwise the report says the figure can read high.
 
 Confidence (high / medium / low) reflects how well the methods agree and how
 many usable samples there were.

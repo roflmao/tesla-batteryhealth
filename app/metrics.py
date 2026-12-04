@@ -128,6 +128,18 @@ def derive_capacity(tele: dict, ref_range_km: float) -> dict | None:
 
     RatedRange is taken to be in miles, like every other range in Tesla's API.
     """
+    fit = _range_fit(tele)
+    if not fit:
+        return None
+    slope, buffer, n = fit
+    kwh = slope * ref_range_km / KM_PER_MI
+    if not 10 <= kwh <= 250:                               # implausible: units or data are not what we assume
+        return None
+    return {"kwh": round(kwh, 1), "kwh_per_mile": round(slope, 4), "buffer_kwh": round(buffer, 1), "readings": n}
+
+
+def _range_fit(tele: dict) -> tuple[float, float, int] | None:
+    """(kWh per rated mile, reserve buffer in kWh, readings) from EnergyRemaining against RatedRange."""
     rated = _series(tele, "RatedRange")
     pts = []
     for ts, e in _series(tele, "EnergyRemaining"):
@@ -140,10 +152,31 @@ def derive_capacity(tele: dict, ref_range_km: float) -> dict | None:
     mr, me = sum(r for r, _ in pts) / n, sum(e for _, e in pts) / n
     slope = sum((r - mr) * (e - me) for r, e in pts) / sum((r - mr) ** 2 for r, _ in pts)
     buffer = me - slope * mr
-    kwh = slope * ref_range_km / KM_PER_MI
-    if not 10 <= kwh <= 250 or not 0 <= buffer <= 10:      # implausible: units or data are not what we assume
+    if not 0 <= buffer <= 10:                              # implausible: units or data are not what we assume
         return None
-    return {"kwh": round(kwh, 1), "kwh_per_mile": round(slope, 4), "buffer_kwh": round(buffer, 1), "readings": n}
+    return slope, buffer, n
+
+
+BRICK_MAX_GAP_S = 900          # longest gap between two readings of a brick voltage to interpolate across
+
+
+def _brick_pairs(tele: dict) -> list[tuple[int, float, float]]:
+    """(ts, highest brick V, lowest brick V) at every moment either was reported.
+
+    The two voltages arrive in separate records, seconds to minutes apart, and
+    under load the pack moves tens of millivolts in that time. Each is
+    therefore read off the line between its own readings rather than held at
+    its last value. Where the voltage stepped between readings (charging or
+    driving starting) even that leaves the highest below the lowest; such
+    moments are not simultaneous readings and are left out.
+    """
+    hi_s, lo_s = _series(tele, "BrickVoltageMax"), _series(tele, "BrickVoltageMin")
+    out = []
+    for ts in sorted({t for t, _ in hi_s} | {t for t, _ in lo_s}):
+        hi, lo = _interpolate(hi_s, ts, BRICK_MAX_GAP_S), _interpolate(lo_s, ts, BRICK_MAX_GAP_S)
+        if hi is not None and lo is not None and hi >= lo:
+            out.append((ts, hi, lo))
+    return out
 
 
 def _bms_confidence(bms_soh: float, readings: int, res: Result) -> str:
@@ -159,11 +192,15 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
           derived: dict | None = None) -> tuple[list[Metric], dict]:
     """Metric table and summary.
 
-    `ref_capacity_kwh` is the capacity when new the user entered; `derived` is
-    the one derive_capacity() worked out, used only when nothing was entered.
-    The BMS method is never scored against a derived capacity: that capacity
-    comes from the same factor as the range, so the comparison would only
-    repeat the range method.
+    `ref_capacity_kwh` is the usable capacity when new the user entered;
+    `derived` is the one derive_capacity() worked out, used only when nothing
+    was entered. The BMS method is never scored against a derived capacity:
+    that capacity comes from the same factor as the range, so the comparison
+    would only repeat the range method.
+
+    The BMS nominal full pack energy includes the reserve buffer below 0 %,
+    which usable capacity does not, so the buffer is taken off before the two
+    are compared whenever the window allowed it to be measured.
     """
     G1, G2 = "Battery performance & condition", "Advanced battery intelligence"
     m: list[Metric] = []
@@ -176,14 +213,25 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     method = ("rated range at 100 % vs. range when new" if res.soh_range_pct is not None
               else "energy added over a charging session vs. capacity when new")
     soh, confidence = res.soh_pct, res.confidence
-    if nominal_kwh and ref_capacity_kwh:
+    fit = _range_fit(tele)
+    buffer_kwh = round(fit[1], 1) if fit else None
+    usable_kwh = round(nominal_kwh - buffer_kwh, 1) if nominal_kwh and buffer_kwh is not None else None
+    bms_method = bool(nominal_kwh and ref_capacity_kwh)
+    if bms_method and usable_kwh:
+        soh = round(usable_kwh / ref_capacity_kwh * 100, 1)
+        method = "BMS nominal full pack energy less the reserve buffer vs. usable capacity when new"
+    elif bms_method:
         soh, method = round(nominal_kwh / ref_capacity_kwh * 100, 1), "BMS nominal full pack energy vs. capacity when new"
+    if bms_method:
         confidence = _bms_confidence(soh, len(nominal), res)
     x = Metric("soh", "State of Health (SoH)", G1)
     if soh is not None:
         x.value = f"{soh:.1f} %"
         x.status = "ok" if soh >= SOH_WATCH else "watch" if soh >= SOH_ALERT else "alert"
         parts = [f"Method: {method}."]
+        if bms_method and not usable_kwh:
+            parts.append("The BMS figure includes the reserve buffer, which could not be measured in this window, "
+                         "so this can read a few points high.")
         if res.soh_range_pct is not None:
             parts.append(f"Range method {res.soh_range_pct} % ({res.soh_range_low}–{res.soh_range_high}).")
         if res.soh_charge_pct is not None:
@@ -194,7 +242,9 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
 
     x = Metric("capacity", "Battery Capacity", G1)
     if nominal_kwh:
-        x.value, x.status, x.detail = f"{nominal_kwh} kWh", "info", "Nominal full pack energy reported by the BMS."
+        x.value, x.status = f"{nominal_kwh} kWh", "info"
+        x.detail = "Nominal full pack energy reported by the BMS, including the reserve buffer" + (
+            f" of about {buffer_kwh} kWh; usable now: about {usable_kwh} kWh." if usable_kwh else ".")
     elif res.capacity_kwh:
         x.value, x.status = f"{res.capacity_kwh} kWh", "info"
         x.detail = (f"Measured over a charge from {res.session_soc_from:.0f} % to {res.session_soc_to:.0f} % "
@@ -202,9 +252,9 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     else:
         x.detail = "Needs a charging session of 20+ points in the window, or Fleet Telemetry."
     if ref_capacity_kwh and x.status == "info":
-        x.detail += f" When new: {ref_capacity_kwh} kWh."
+        x.detail += f" When new: {ref_capacity_kwh} kWh usable."
     elif derived and x.status == "info":
-        x.detail += f" When new: about {derived['kwh']} kWh (derived)."
+        x.detail += f" When new: about {derived['kwh']} kWh usable (derived)."
     m.append(x)
 
     x = Metric("range", "Estimated Range", G1)
@@ -268,14 +318,14 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
                     "A falling or unstable value can mean moisture ingress; it is not a moisture sensor.")
     m.append(x)
 
-    vp = _paired(tele, "BrickVoltageMax", "BrickVoltageMin")
-    spreads = [a - b for a, b in vp]
+    spreads = [hi - lo for _, hi, lo in _brick_pairs(tele)]
     x = Metric("cell_spread", "Cell Voltage Spread", G2)
     if spreads:
-        med_mv, max_mv = median(spreads) * 1000, max(spreads) * 1000
-        x.value = f"{med_mv:.0f} mV"
+        x.value = f"{median(spreads) * 1000:.0f} mV"
         x.status = "alert" if median(spreads) > SPREAD_ALERT else "watch" if median(spreads) > SPREAD_WATCH else "ok"
-        x.detail = f"Median gap between highest and lowest brick; worst reading {max_mv:.0f} mV over {len(spreads)} readings."
+        # No single worst reading: the two voltages are never sampled at the same instant, so an
+        # extreme gap says more about a load change between the readings than about the bricks.
+        x.detail = f"Median gap between highest and lowest brick over {len(spreads)} readings."
     m.append(x)
 
     x = Metric("cell_balance", "Cell Balance", G2)
@@ -283,8 +333,11 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     if spreads:
         x.value = {"ok": "Balanced", "watch": "Slight imbalance", "alert": "Imbalanced"}[m[-1].status]
         x.status = m[-1].status
-        if sp:
-            x.detail = f"Weakest brick sits {median(a - b for a, b in sp):.1f} points below pack state of charge."
+        x.detail = "Judged from the brick voltage spread."
+        gap = median(a - b for a, b in sp) if sp else None
+        # A lowest brick above the pack figure means the car reports the two on different scales.
+        if gap is not None and gap >= 0:
+            x.detail += f" Weakest brick sits {gap:.1f} points below pack state of charge."
     m.append(x)
     m[-2], m[-1] = m[-1], m[-2]  # Cell Balance before Cell Voltage Spread
 
@@ -296,13 +349,17 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     m.append(x)
 
     x = Metric("charging", "Charging", G2)
-    ac, dcp = _nums(tele, "ACChargingPower"), _nums(tele, "DCChargingPower")
-    peak_ac, peak_dc = max(ac, default=0), max(dcp, default=0)
+    ac_s, dcp = _series(tele, "ACChargingPower"), _nums(tele, "DCChargingPower")
+    peak_ac, peak_dc = max((v for _, v in ac_s), default=0), max(dcp, default=0)
     if peak_ac > 0 or peak_dc > 0:
         kind = "DC" if peak_dc > peak_ac else "AC"
         x.value, x.status = f"{kind}, peak {max(peak_ac, peak_dc):.0f} kW", "info"
-        ph = _last(tele, "ChargerPhases")
-        x.detail = "Observed in the window." + (f" {ph:.0f}-phase supply." if isinstance(ph, (int, float)) and kind == "AC" else "")
+        x.detail = "Observed in the window."
+        # The phases in use when the peak was drawn; a later session elsewhere may differ.
+        ph = _asof(_series(tele, "ChargerPhases"), next(ts for ts, v in ac_s if v == peak_ac)) if kind == "AC" else None
+        if ph is not None:
+            x.detail += f" Charger phases reported at the peak: {ph:.0f}" + (
+                " (cars are known to report 2 on a three-phase supply)." if ph == 2 else ".")
     elif res.session_energy_kwh:
         x.value, x.status = f"{res.session_energy_kwh} kWh added", "info"
         x.detail = f"One session from {res.session_soc_from:.0f} % to {res.session_soc_to:.0f} %."
@@ -407,4 +464,4 @@ def energy(tele: dict) -> dict:
 
 def brick_series(tele: dict) -> list[list[float]]:
     """[ts, highest brick V, lowest brick V] for the voltage spread chart."""
-    return [[ts, hi, lo] for ts, hi, lo in _paired_ts(tele, "BrickVoltageMax", "BrickVoltageMin")]
+    return [[ts, round(hi, 3), round(lo, 3)] for ts, hi, lo in _brick_pairs(tele)]
