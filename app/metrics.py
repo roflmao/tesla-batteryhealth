@@ -438,6 +438,27 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
                "capacity_includes_buffer": bool(nominal_kwh and not usable_kwh)}
 
 
+def advice(res: Result, tele: dict) -> list[str]:
+    """What the owner can still do while the window is open to get a fuller report.
+
+    Only things the data so far lacks are listed, so the list shrinks as the
+    car is used and is empty once nothing more can be gained.
+    """
+    out = []
+    if not res.samples_online:
+        out.append("The car has not been awake yet. It is only read while awake and is never woken by this tool; "
+                   "opening the Tesla app, driving or charging wakes it.")
+    if res.capacity_kwh is None:
+        out.append("Charge by at least 20 points in one go, ideally to above 80 %: that measures the capacity and makes "
+                   "a high-confidence result possible." + (
+                       " The charging seen so far covers less than that; keep it plugged in, because separate sessions are not added together."
+                       if res.charging_seen else ""))
+    # Without Fleet Telemetry nothing is read while driving, so a drive adds nothing.
+    if tele and not any(v > 0 for v in _nums(tele, "VehicleSpeed")):
+        out.append("Take a drive: the motor leakage check and the split of energy use between driving and standing need one.")
+    return out
+
+
 def energy(tele: dict) -> dict:
     """Energy used/recovered inside the window and lifetime charging split. Empty dict without telemetry.
 

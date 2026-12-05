@@ -19,7 +19,8 @@
 </style>
 {% if a.status == 'running' %}<meta http-equiv="refresh" content="30">
 <div class="banner">Collecting data until {{ a.ends_at|dt }}. Figures below are preliminary.
-  <form method="post" action="/assessments/{{ a.id }}/finish" style="display:inline" class="noprint"><button class="sec">Finish now</button></form></div>
+  <form method="post" action="/assessments/{{ a.id }}/finish" style="display:inline" class="noprint"><button class="sec">Finish now</button></form>
+  {% if rep.advice %}<div class="small" style="margin-top:8px">To get more out of the window:<ul style="margin:4px 0 0;padding-left:18px">{% for tip in rep.advice %}<li>{{ tip }}</li>{% endfor %}</ul></div>{% endif %}</div>
 {% elif a.status == 'error' %}<div class="banner">{{ a.note }}</div>{% endif %}
 
 <div class="card">

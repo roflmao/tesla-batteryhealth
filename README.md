@@ -85,7 +85,11 @@ never wakes it, so a car that sleeps all day yields few readings and a
 low-confidence result. Using the car normally is enough. Charging by at least
 20 percentage points, ideally to above 80 %, adds the measured capacity and is
 what makes a high-confidence result possible. Driving adds nothing without
-Fleet Telemetry.
+Fleet Telemetry; with it, a drive is needed for the motor leakage check and the
+split of energy use between driving and standing.
+
+While an assessment runs, the report lists which of these the data so far still
+lacks, and the list shrinks as the car is charged and driven.
 
 ### How state of health is estimated
 

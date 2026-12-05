@@ -222,3 +222,25 @@ def test_summary_says_whether_the_capacity_figure_includes_the_buffer():
     assert metrics.build(Result(), nominal_only, [], 507, 75.0)[1]["capacity_includes_buffer"] is True
     assert metrics.build(Result(), _pack(), [], 561, 77.7)[1]["capacity_includes_buffer"] is False
     assert metrics.build(Result(), {}, [], 507, 75.0)[1]["capacity_includes_buffer"] is False
+
+
+def _advice(tele=None, **res):
+    from app.soh import Result
+    return " ".join(metrics.advice(Result(**{"samples_online": 5, **res}), tele or {}))
+
+
+def test_advice_asks_for_a_charge_until_one_was_measured():
+    assert "at least 20 points" in _advice()
+    assert "keep it plugged in" in _advice(charging_seen=True)   # sessions are not added together
+    assert "20 points" not in _advice(capacity_kwh=68.0)
+
+
+def test_advice_asks_for_a_drive_only_with_telemetry():
+    parked = {"VehicleSpeed": [(0, 0.0)], "IsolationResistance": [(0, 4000.0)]}
+    assert "drive" in _advice(parked, capacity_kwh=68.0)
+    assert _advice({**parked, "VehicleSpeed": [(0, 0.0), (60, 50.0)]}, capacity_kwh=68.0) == ""
+    assert "drive" not in _advice()                              # polling alone gains nothing from a drive
+
+
+def test_advice_says_when_the_car_has_not_been_awake():
+    assert "not been awake" in _advice(samples_online=0)
