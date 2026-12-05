@@ -180,3 +180,12 @@ def test_capacity_card_marks_a_figure_that_includes_the_buffer(client):
     db.insert_telemetry(VIN, a["started_at"] + 5, {"NominalFullPackEnergyKwh": 71.5})
     html = client.get(url).text
     assert "Current capacity (incl. reserve buffer)" in html and "71.5 kWh" in html
+
+
+def test_running_report_says_what_the_owner_can_still_do(client):
+    url = start(client).headers["location"]
+    html = client.get(url).text
+    assert "Figures below are preliminary" in html and "To get more out of the window" in html
+    with db.conn() as conn:
+        conn.execute("UPDATE assessments SET status='done' WHERE status='running'")
+    assert "To get more out of the window" not in client.get(url).text      # nothing left to do once it is over

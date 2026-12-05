@@ -38,7 +38,8 @@ def compose(samples: list[soh.Sample], tele: dict, alerts: list[dict], ref_range
                  "capacity_source": "entered" if ref_capacity_kwh else "derived" if derived else None,
                  "derivation": derived}
     return {"estimate": res.to_dict(), "summary": summary, "metrics": [x.to_dict() for x in mets],
-            "reference": reference, "energy": metrics.energy(tele), "bricks": metrics.brick_series(tele)}
+            "reference": reference, "energy": metrics.energy(tele), "bricks": metrics.brick_series(tele),
+            "advice": metrics.advice(res, tele)}
 
 
 def build_report(a) -> dict:
