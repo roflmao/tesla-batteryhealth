@@ -397,17 +397,14 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
     m.append(x)
 
     x = Metric("motor_leak", "Internal Motor Leakage", G2)
-    spd, iso_ts = _series(tele, "VehicleSpeed"), _series(tele, "IsolationResistance")
-    at_speed = [(v, _asof(spd, ts)) for ts, v in iso_ts]
-    driving = [v for v, s in at_speed if s is not None and s > 0]
-    parked = [v for v, s in at_speed if s == 0]
+    driving, parked = _isolation_by_motion(tele)
     if driving and parked:
         ratio = median(driving) / median(parked) if median(parked) else 1
         bad = ratio < ISOLATION_DROP_WATCH
         x.value, x.status = ("Possible leakage" if bad else "No indication"), ("watch" if bad else "ok")
         x.detail = (f"Indirect: isolation resistance while driving is {ratio * 100:.0f} % of the parked value. "
                     "A large drop with the drive units energised points at the motor/inverter side.")
-    elif iso_ts:
+    elif _nums(tele, "IsolationResistance"):
         x.value, x.detail = "Needs a drive", "Isolation resistance must be seen both parked and driving within the window."
     m.append(x)
 
@@ -438,6 +435,13 @@ def build(res: Result, tele: dict, alerts: list[dict], ref_range_km: float,
                "capacity_includes_buffer": bool(nominal_kwh and not usable_kwh)}
 
 
+def _isolation_by_motion(tele: dict) -> tuple[list[float], list[float]]:
+    """Isolation resistance readings taken while driving and while parked, by the last known speed."""
+    spd = _series(tele, "VehicleSpeed")
+    at_speed = [(v, _asof(spd, ts)) for ts, v in _series(tele, "IsolationResistance")]
+    return [v for v, s in at_speed if s is not None and s > 0], [v for v, s in at_speed if s == 0]
+
+
 def advice(res: Result, tele: dict) -> list[str]:
     """What the owner can still do while the window is open to get a fuller report.
 
@@ -454,8 +458,12 @@ def advice(res: Result, tele: dict) -> list[str]:
                        " The charging seen so far covers less than that; keep it plugged in, because separate sessions are not added together."
                        if res.charging_seen else ""))
     # Without Fleet Telemetry nothing is read while driving, so a drive adds nothing.
+    driving, parked = _isolation_by_motion(tele)
     if tele and not any(v > 0 for v in _nums(tele, "VehicleSpeed")):
         out.append("Take a drive: the motor leakage check and the split of energy use between driving and standing need one.")
+    elif parked and not driving:
+        # Driven, but too briefly for an isolation reading to fall inside the drive (they come minutes apart).
+        out.append("Take a longer drive, ten minutes or more: the motor leakage check needs a reading while the car is moving.")
     return out
 
 

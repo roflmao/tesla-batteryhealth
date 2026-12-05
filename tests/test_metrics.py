@@ -238,9 +238,21 @@ def test_advice_asks_for_a_charge_until_one_was_measured():
 def test_advice_asks_for_a_drive_only_with_telemetry():
     parked = {"VehicleSpeed": [(0, 0.0)], "IsolationResistance": [(0, 4000.0)]}
     assert "drive" in _advice(parked, capacity_kwh=68.0)
-    assert _advice({**parked, "VehicleSpeed": [(0, 0.0), (60, 50.0)]}, capacity_kwh=68.0) == ""
+    driven = {"VehicleSpeed": [(0, 0.0), (60, 50.0)], "IsolationResistance": [(0, 4000.0), (90, 3900.0)]}
+    assert _advice(driven, capacity_kwh=68.0) == ""
     assert "drive" not in _advice()                              # polling alone gains nothing from a drive
 
 
 def test_advice_says_when_the_car_has_not_been_awake():
     assert "not been awake" in _advice(samples_online=0)
+
+
+def test_drive_advice_stays_until_the_leakage_check_has_a_reading_while_moving():
+    # A two-minute drive between two isolation readings five minutes apart: the check still says "Needs a drive".
+    from app.soh import Result
+    tele = {"VehicleSpeed": [(0, 0.0), (30, 50.0), (120, 0.0)], "IsolationResistance": [(0, 4000.0), (300, 4000.0)]}
+    leak = {m.key: m for m in metrics.build(Result(), tele, [], 500, None)[0]}["motor_leak"]
+    assert leak.value == "Needs a drive"
+    assert "longer drive" in _advice(tele, capacity_kwh=68.0)
+    # A car that sends no isolation resistance at all is not asked to keep driving.
+    assert _advice({"VehicleSpeed": [(0, 0.0), (30, 50.0)]}, capacity_kwh=68.0) == ""
